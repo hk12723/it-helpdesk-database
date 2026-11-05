@@ -29,7 +29,38 @@ Stores the types of technical problems.
 | category_id | INTEGER | Identity, primary key |
 | category_name | VARCHAR(50) | NOT NULL, UNIQUE |
 | description | TEXT | Optional |
-# Data Dictionary
+## 4. tickets
+
+Stores technical problems reported by university account holders.
+
+| Column | Data type | Constraints |
+| :--- | :--- | :--- |
+| ticket_id | INTEGER | Identity, primary key |
+| requester_id | INTEGER | NOT NULL; foreign key to requesters |
+| assigned_technician_id | INTEGER | Optional; foreign key to technicians |
+| category_id | INTEGER | NOT NULL; foreign key to categories |
+| computer_id | INTEGER | Optional; foreign key to computers |
+| title | VARCHAR(200) | NOT NULL |
+| description | TEXT | NOT NULL |
+| location | VARCHAR(150) | NOT NULL |
+| priority | VARCHAR(10) | NOT NULL; Low, Medium, or High |
+| status | VARCHAR(20) | NOT NULL; default Open; Open, In Progress, or Resolved |
+| created_at | TIMESTAMPTZ | NOT NULL; default current timestamp |
+| resolved_at | TIMESTAMPTZ | Optional until resolved |
+
+### Rules
+
+- A new ticket starts as Open and may have no assigned technician.
+- In Progress and Resolved tickets must have an assigned technician.
+- Status progresses from Open to In Progress to Resolved.
+- Every status change must be recorded in ticket_status_history.
+- The status update and history entry must occur in one transaction.
+- Resolved tickets must have a resolved_at timestamp.
+- For other statuses, resolved_at must be NULL.
+- resolved_at cannot be earlier than created_at.
+- computer_id may be NULL for problems unrelated to a specific computer.
+- location records where the problem was reported.
+- Moving a computer does not change the location in its previous tickets.
 
 ## 1. requesters
 Stores university account holders who submit tickets.
@@ -94,3 +125,22 @@ Only these transitions are allowed:
 The initial creation of an Open ticket is represented by tickets.created_at.
 History entries record subsequent status changes.
 The ticket update and its history entry must occur in one transaction.
+## 7. computers
+Stores university computers and their current locations.
+
+| Column | Data type | Constraints |
+|---|---|---|
+| computer_id | INTEGER | Identity, primary key |
+| computer_code | VARCHAR(30) | UNIQUE; may be NULL for retired computers |
+| location | VARCHAR(150) | NOT NULL |
+| is_active | BOOLEAN | NOT NULL; default TRUE |
+
+### Rules
+- computer_id identifies the physical computer permanently.
+- computer_code represents its current university label, such as 423-14.
+- Active computers must have a computer_code.
+- Moving a computer changes its code and location, not its computer_id.
+- When a computer is retired, is_active becomes FALSE.
+- Its code is cleared before being assigned to a replacement computer.
+- Retired computer records are kept to preserve ticket history.
+- A replacement computer receives a new computer_id.

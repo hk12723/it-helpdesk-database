@@ -31,3 +31,18 @@
 
 10. Every status change must be recorded in the ticket's status history.
     Resolving a ticket must also record its resolution timestamp.
+11. Each university computer has a permanent internal computer_id
+    and a unique current computer_code, such as 423-14.
+
+12. A computer's code and current location can change when it moves.
+    Its internal computer_id remains unchanged.
+
+13. A ticket may reference one university computer.
+    One computer can be associated with multiple tickets.
+    Tickets unrelated to a specific computer leave computer_id empty.
+
+14. The location stored in a ticket represents where the problem
+    was reported and does not change when the computer moves.
+
+15. A replacement computer receives a new computer_id, even if
+    it occupies the same position and reuses the previous code.
