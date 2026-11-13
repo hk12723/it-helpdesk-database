@@ -62,35 +62,6 @@ Stores technical problems reported by university account holders.
 - location records where the problem was reported.
 - Moving a computer does not change the location in its previous tickets.
 
-## 1. requesters
-Stores university account holders who submit tickets.
-
-| Column | Data type | Constraints |
-|---|---|---|
-| requester_id | INTEGER | Identity, primary key |
-| first_name | VARCHAR(100) | NOT NULL |
-| last_name | VARCHAR(100) | NOT NULL |
-| email | VARCHAR(255) | NOT NULL, UNIQUE |
-| requester_type | VARCHAR(20) | NOT NULL; Student, Faculty, or Staff |
-
-## 2. technicians
-Stores IT support workers who handle tickets.
-
-| Column | Data type | Constraints |
-|---|---|---|
-| technician_id | INTEGER | Identity, primary key |
-| first_name | VARCHAR(100) | NOT NULL |
-| last_name | VARCHAR(100) | NOT NULL |
-| email | VARCHAR(255) | NOT NULL, UNIQUE |
-
-## 3. categories
-Stores the types of technical problems.
-
-| Column | Data type | Constraints |
-|---|---|---|
-| category_id | INTEGER | Identity, primary key |
-| category_name | VARCHAR(50) | NOT NULL, UNIQUE |
-| description | TEXT | Optional |
 ## 5. comments
 Stores investigation notes written by technicians.
 
