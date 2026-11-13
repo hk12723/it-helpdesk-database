@@ -1,32 +1,347 @@
 # University IT Help Desk Ticket Management Database
 
-## Purpose
-This individual academic project models an IT help desk for a university.
-It records technical problems reported by students and staff, assigns
-technicians, and tracks investigation notes and ticket status changes.
+**Individual Database Final Project | American University of Central Asia (AUCA)**
 
-## Example workflow
-1. A student or staff member reports a technical problem and its location.
-2. The ticket receives a category and priority.
-3. A technician is assigned.
-4. The technician investigates and adds comments.
-5. The ticket is marked as resolved, with its status history preserved.
+**Database:** PostgreSQL 18  
+**Tools:** PostgreSQL, pgAdmin 4, SQL, Git, GitHub
 
-## Current scope
-- Requesters: students and university staff
-- IT technicians
-- Problem categories
-- Tickets with priority, location, and status
-- Technician comments
-- Ticket status history
-- SQL reports, transactions, indexing, and backup/restore
+## 1. Project Overview
 
-## Tools
-- PostgreSQL
-- PSQL Tool inside pgAdmin 4
-- Git and GitHub
+This project designs and implements a relational database for managing IT support requests at a university.
 
-## Future development
-A web interface where students and staff submit tickets and technicians
-view their assigned work. Login, dashboards, and notifications are outside
-the current database project.
+The system stores technical problems reported by students, faculty, and staff, assigns IT technicians, tracks ticket progress, and preserves investigation comments and status history.
+
+An additional feature is university computer tracking. Each computer has a permanent internal identifier, allowing the IT department to identify machines with recurring problems and support maintenance or replacement decisions.
+
+The project focuses on database architecture, data integrity, SQL reporting, transaction management, indexing, and backup and recovery.
+
+It is a database implementation, not a deployed web application.
+
+## 2. Project Objectives
+
+The main objectives are to:
+
+- Design a relational database normalized to Third Normal Form (3NF).
+- Establish primary keys, foreign keys, and integrity constraints.
+- Manage support tickets, technicians, requesters, and categories.
+- Track computer-related incidents and equipment retirement.
+- Automatically record ticket status changes using PostgreSQL triggers.
+- Generate useful SQL reports for IT support management.
+- Demonstrate database transactions and ACID properties.
+- Analyze query execution plans and indexing.
+- Implement and test backup and recovery.
+
+## 3. Database Architecture
+
+The database contains seven interconnected tables.
+
+| Table | Description |
+|---|---|
+| `requesters` | Students, faculty, and staff who report problems |
+| `technicians` | IT personnel responsible for support |
+| `categories` | Classification of technical problems |
+| `computers` | University computers and retirement information |
+| `tickets` | Technical incidents, priorities, assignments, and statuses |
+| `comments` | Technician investigation notes |
+| `ticket_status_history` | Historical records of ticket status transitions |
+
+### Relationships
+
+- One requester can submit multiple tickets.
+- One technician can be assigned multiple tickets.
+- One category can contain multiple tickets.
+- One computer can be associated with multiple tickets.
+- One ticket can have multiple comments.
+- One ticket can have multiple status-history records.
+
+A ticket can exist without an assigned technician or a computer reference, depending on the nature and stage of the problem.
+
+### ER Diagram
+
+![Database ER Diagram](docs/er-diagram.png)
+
+Additional design documentation:
+
+- [Business requirements](docs/requirements.md)
+- [Data dictionary](docs/data-dictionary.md)
+- [Normalization](docs/normalization.md)
+
+## 4. Business Rules
+
+### Ticket Management
+
+The supported ticket statuses are:
+
+`Open → In Progress → Resolved`
+
+Tickets have three priority levels: Low, Medium, and High.
+
+An Open ticket can initially remain unassigned. In Progress and Resolved tickets require an assigned technician.
+
+A Resolved ticket must contain a resolution timestamp that is not earlier than its creation timestamp.
+
+PostgreSQL constraints enforce valid statuses, priorities, references, and timestamps.
+
+### Automatic Status History
+
+The database uses PostgreSQL triggers to record ticket creation and valid status transitions.
+
+When a ticket changes status, the database automatically inserts a history record containing the previous status, new status, assigned technician, and change timestamp.
+
+Status changes and their history records execute within the same transaction.
+
+### University Computer Tracking
+
+Each computer has a permanent `computer_id` and a room-based `computer_code`, such as `423-01`.
+
+The database supports:
+
+- Tracking multiple incidents involving one computer.
+- Preventing two active computers from sharing the same code.
+- Marking computers as retired.
+- Retaining historical ticket references after retirement.
+- Preventing new tickets from referencing retired computers.
+
+This supports reports identifying computers that repeatedly require maintenance.
+
+## 5. Repository Structure
+
+```text
+it-helpdesk-database/
+├── README.md
+├── docs/
+│   ├── requirements.md
+│   ├── data-dictionary.md
+│   ├── normalization.md
+│   ├── er-diagram.png
+│   └── er-diagram.drawio
+├── sql/
+│   ├── 01_schema.sql
+│   ├── 02_sample_data.sql
+│   ├── 03_basic_queries.sql
+│   ├── 04_advanced_queries.sql
+│   ├── 05_transactions.sql
+│   ├── 06_indexes.sql
+│   ├── 07_status_triggers.sql
+│   └── 08_computer_retirement.sql
+├── tests/
+│   └── validation.sql
+└── evidence/
+```
+
+Scripts 07 and 08 are standalone installation scripts for upgrading an existing database. Their trigger definitions are also included in the main schema script.
+
+## 6. Installation and Setup
+
+### Prerequisites
+
+- PostgreSQL 18
+- pgAdmin 4 or a compatible PostgreSQL client
+- Access to a PostgreSQL user with database creation privileges
+
+### Step 1 — Clone the repository
+
+```bash
+git clone https://github.com/hk12723/it-helpdesk-database.git
+cd it-helpdesk-database
+```
+
+### Step 2 — Create a database
+
+In the PostgreSQL PSQL Tool, connect to the default database and execute:
+
+```sql
+CREATE DATABASE it_helpdesk;
+```
+
+Then connect:
+
+```sql
+\c it_helpdesk
+```
+
+### Step 3 — Create the database schema
+
+From the PSQL Tool, execute:
+
+```sql
+\set ON_ERROR_STOP on
+\i 'C:/path/to/it-helpdesk-database/sql/01_schema.sql'
+```
+
+Replace the example path with the absolute path on your computer.
+
+This script creates the seven tables, their constraints, and the trigger definitions.
+
+### Step 4 — Insert sample data
+
+```sql
+\i 'C:/path/to/it-helpdesk-database/sql/02_sample_data.sql'
+```
+
+The fictional dataset is designed to include:
+
+| Table | Records |
+|---|---:|
+| Requesters | 15 |
+| Technicians | 4 |
+| Categories | 5 |
+| Computers | 10 |
+| Tickets | 30 |
+| Comments | 20 |
+| Ticket status history | 56 |
+
+The history records are generated automatically by the triggers.
+
+Do not rerun the schema or sample-data scripts against an already populated database.
+
+### Step 5 — Run reports and tests
+
+Execute the following files:
+
+```sql
+\i 'C:/path/to/it-helpdesk-database/sql/03_basic_queries.sql'
+\i 'C:/path/to/it-helpdesk-database/sql/04_advanced_queries.sql'
+\i 'C:/path/to/it-helpdesk-database/sql/06_indexes.sql'
+\i 'C:/path/to/it-helpdesk-database/tests/validation.sql'
+```
+
+Use `05_transactions.sql` separately to demonstrate transaction behavior.
+
+Do not execute `07_status_triggers.sql` or `08_computer_retirement.sql` during a fresh installation if their definitions already exist in `01_schema.sql`.
+
+## 7. SQL Reporting
+
+### Basic Queries
+
+The project includes queries for:
+
+- Viewing tickets in chronological order.
+- Finding Open tickets.
+- Identifying unresolved High-priority tickets.
+- Finding tickets without assigned technicians.
+- Filtering tickets by creation date.
+- Searching ticket titles.
+- Counting tickets by status.
+- Calculating average resolution time.
+
+### Advanced Queries
+
+Advanced SQL reports use joins, aggregation, subqueries, common table expressions (CTEs), and `HAVING`.
+
+Reports include technician workload, frequent incident categories, requester activity, and computers with repeated problems.
+
+One important report counts incidents per computer to help identify equipment requiring maintenance or replacement.
+
+## 8. Transactions and ACID
+
+The project demonstrates PostgreSQL transactions using:
+
+- `BEGIN`
+- `COMMIT`
+- `ROLLBACK`
+- `SAVEPOINT`
+- Row-level locking
+
+Ticket status changes and their automatic history entries are transactional. Rolling back a ticket status update also rolls back its corresponding history record.
+
+The transaction demonstrations illustrate Atomicity and Consistency, while PostgreSQL's transaction isolation and write-ahead logging support Isolation and Durability.
+
+See `sql/05_transactions.sql`.
+
+## 9. Indexing and Performance
+
+The database uses primary-key and unique indexes as well as indexes on commonly queried ticket fields.
+
+The project examines indexing for technician assignments, ticket statuses, creation timestamps, and computer references.
+
+Query execution plans are inspected using:
+
+```sql
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT *
+FROM tickets
+WHERE assigned_technician_id = 2;
+```
+
+Performance findings must be interpreted carefully because the sample dataset is small. PostgreSQL may prefer sequential scans when they are less expensive than index scans.
+
+See `sql/06_indexes.sql`.
+
+## 10. Data Validation
+
+The validation script tests database integrity, including:
+
+- Duplicate email rejection.
+- Invalid requester roles.
+- Invalid ticket statuses and priorities.
+- Invalid foreign-key references.
+- Missing or inconsistent resolution timestamps.
+- Missing technician assignments.
+- Blank ticket titles.
+- Ticket-status history consistency.
+
+Tests are designed to avoid permanently modifying the production sample dataset.
+
+See `tests/validation.sql`.
+
+## 11. Backup and Recovery
+
+The database can be backed up using PostgreSQL's `pg_dump` utility with the custom archive format.
+
+Example backup command:
+
+```powershell
+pg_dump -h localhost -U postgres -d it_helpdesk -Fc -f it_helpdesk.backup
+```
+
+To recover the database, create a separate empty database and restore the archive:
+
+```powershell
+pg_restore -h localhost -U postgres -d it_helpdesk_restore --no-owner --no-privileges --exit-on-error it_helpdesk.backup
+```
+
+Recovery verification includes comparing table counts, ticket records, history records, constraints, indexes, and representative query results.
+
+Backup archives and database credentials should not be committed to GitHub.
+
+## 12. Current Limitations
+
+The current implementation is a relational database project rather than a production help desk application.
+
+It does not include:
+
+- A web or mobile user interface.
+- User authentication and permission management.
+- Email or push notifications.
+- File attachments.
+- Service-level agreement (SLA) monitoring.
+- Multiple simultaneous technician assignments.
+- Ticket reopening.
+
+Ticket-history attribution uses the assigned technician rather than an independently authenticated user identity.
+
+The sample data is fictional and is intended for educational demonstration, not real university operations.
+
+## 13. Future Improvements
+
+Possible future development includes:
+
+- A web interface for submitting and managing tickets.
+- Authentication and role-based access control.
+- Technician dashboards and workload visualization.
+- Automatic notifications.
+- Additional equipment maintenance reports.
+- SLA tracking and ticket escalation.
+
+These extensions are outside the current academic project scope.
+
+## 14. Academic Context
+
+This is an individual academic database project developed for coursework at the American University of Central Asia.
+
+The repository demonstrates relational database design, PostgreSQL implementation, SQL reporting, transaction management, data validation, indexing, and recovery procedures.
+
+The dataset uses fictional individuals and support incidents.
+
+Academic assistance and tool usage should be disclosed in accordance with the course requirements.
