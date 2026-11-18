@@ -110,33 +110,59 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
     IF TG_OP = 'INSERT' THEN
+
         IF NEW.status <> 'Open' THEN
             RAISE EXCEPTION 'New tickets must start Open';
         END IF;
 
-        INSERT INTO ticket_status_history
-            (ticket_id, old_status, new_status, changed_by, changed_at)
-        VALUES
-            (NEW.ticket_id, NULL, 'Open', NULL, NEW.created_at);
+        INSERT INTO ticket_status_history (
+            ticket_id,
+            old_status,
+            new_status,
+            changed_by,
+            changed_at
+        )
+        VALUES (
+            NEW.ticket_id,
+            NULL,
+            NEW.status,
+            NULL,
+            NEW.created_at
+        );
 
         RETURN NEW;
     END IF;
 
     IF OLD.status IS DISTINCT FROM NEW.status THEN
+
         IF NOT (
-            (OLD.status = 'Open' AND NEW.status = 'In Progress')
+            (OLD.status = 'Open'
+             AND NEW.status = 'In Progress')
             OR
-            (OLD.status = 'In Progress' AND NEW.status = 'Resolved')
+            (OLD.status = 'In Progress'
+             AND NEW.status = 'Resolved')
         ) THEN
-            RAISE EXCEPTION 'Invalid ticket transition: % to %',
-                OLD.status, NEW.status;
+            RAISE EXCEPTION
+                'Invalid status transition: % to %',
+                OLD.status,
+                NEW.status;
         END IF;
 
-        INSERT INTO ticket_status_history
-            (ticket_id, old_status, new_status, changed_by, changed_at)
-        VALUES
-            (NEW.ticket_id, OLD.status, NEW.status,
-             NEW.assigned_technician_id, CURRENT_TIMESTAMP);
+        INSERT INTO ticket_status_history (
+            ticket_id,
+            old_status,
+            new_status,
+            changed_by,
+            changed_at
+        )
+        VALUES (
+            NEW.ticket_id,
+            OLD.status,
+            NEW.status,
+            NEW.assigned_technician_id,
+            CURRENT_TIMESTAMP
+        );
+
     END IF;
 
     RETURN NEW;
@@ -153,5 +179,43 @@ AFTER UPDATE OF status ON tickets
 FOR EACH ROW
 WHEN (OLD.status IS DISTINCT FROM NEW.status)
 EXECUTE FUNCTION record_ticket_status_history();
+
+-- Prevent new ticket assignments to retired computers.
+CREATE OR REPLACE FUNCTION validate_ticket_computer()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF NEW.computer_id IS NOT NULL THEN
+
+        -- Check only new or changed computer references.
+        IF TG_OP = 'INSERT'
+           OR NEW.computer_id IS DISTINCT FROM OLD.computer_id
+        THEN
+            -- Lock the computer against concurrent retirement.
+            PERFORM 1
+            FROM computers
+            WHERE computer_id = NEW.computer_id
+              AND retired_at IS NULL
+            FOR SHARE;
+
+            IF NOT FOUND THEN
+                RAISE EXCEPTION
+                    'Computer % does not exist or is retired',
+                    NEW.computer_id;
+            END IF;
+        END IF;
+
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_validate_ticket_computer
+BEFORE INSERT OR UPDATE OF computer_id
+ON tickets
+FOR EACH ROW
+EXECUTE FUNCTION validate_ticket_computer();
 
 COMMIT;

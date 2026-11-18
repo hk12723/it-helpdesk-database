@@ -90,6 +90,8 @@ When a ticket changes status, the database automatically inserts a history recor
 
 Status changes and their history records execute within the same transaction.
 
+Three triggers are installed on the tickets table: trg_ticket_created, trg_ticket_status_changed, and trg_validate_ticket_computer.
+
 ### University Computer Tracking
 
 Each computer has a permanent `computer_id` and a room-based `computer_code`, such as `423-01`.
@@ -281,7 +283,7 @@ The validation script tests database integrity, including:
 - Blank ticket titles.
 - Ticket-status history consistency.
 
-Tests are designed to avoid permanently modifying the production sample dataset.
+Tests are designed to avoid permanently modifying the sample dataset.
 
 See `tests/validation.sql`.
 

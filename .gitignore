@@ -1,0 +1,17 @@
+# Database backups and dumps (never commit these)
+*.backup
+*.dump
+*.pgdump
+*.sql.bak
+
+# Secrets and local credentials
+.env
+.env.*
+pgpass.conf
+.pgpass
+
+# Logs and operating-system files
+*.log
+Thumbs.db
+desktop.ini
+.DS_Store

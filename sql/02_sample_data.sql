@@ -1,4 +1,3 @@
-
 -- AUCA IT Help Desk
 -- 02_sample_data.sql
 -- Run once on a new, empty database.
@@ -75,7 +74,7 @@ VALUES
 -- 5. TICKETS (30)
 -- ========================================
 -- All tickets initially start as Open.
--- Later statements record their transitions.
+-- Later statements change their status; triggers record the history.
 
 INSERT INTO tickets
 (requester_id, category_id,
@@ -161,40 +160,24 @@ FROM (
 ORDER BY v.seq;
 
 -- ========================================
--- 6. INITIAL STATUS HISTORY (30)
+-- 6. MOVE 18 TICKETS TO IN PROGRESS
 -- ========================================
-
-INSERT INTO ticket_status_history
-(ticket_id, old_status, new_status, changed_by, changed_at)
-SELECT
-    ticket_id,
-    NULL,
-    'Open',
-    NULL,
-    created_at
-FROM tickets;
-
--- ========================================
--- 7. MOVE 18 TICKETS TO IN PROGRESS
--- ========================================
+-- The trigger records the history rows automatically.
 
 UPDATE tickets
 SET status = 'In Progress'
 WHERE ticket_id BETWEEN 13 AND 30;
 
-INSERT INTO ticket_status_history
-(ticket_id, old_status, new_status, changed_by, changed_at)
-SELECT
-    ticket_id,
-    'Open',
-    'In Progress',
-    assigned_technician_id,
-    created_at + INTERVAL '1 day'
-FROM tickets
-WHERE ticket_id BETWEEN 13 AND 30;
+-- Seed data only: backdate the trigger-created history rows.
+UPDATE ticket_status_history AS h
+SET changed_at = t.created_at + INTERVAL '1 day'
+FROM tickets AS t
+WHERE h.ticket_id = t.ticket_id
+  AND h.old_status = 'Open'
+  AND h.new_status = 'In Progress';
 
 -- ========================================
--- 8. RESOLVE 8 TICKETS
+-- 7. RESOLVE 8 TICKETS
 -- ========================================
 
 UPDATE tickets
@@ -203,19 +186,16 @@ SET
     resolved_at = created_at + INTERVAL '3 days'
 WHERE ticket_id BETWEEN 23 AND 30;
 
-INSERT INTO ticket_status_history
-(ticket_id, old_status, new_status, changed_by, changed_at)
-SELECT
-    ticket_id,
-    'In Progress',
-    'Resolved',
-    assigned_technician_id,
-    resolved_at
-FROM tickets
-WHERE ticket_id BETWEEN 23 AND 30;
+-- Seed data only: backdate the trigger-created history rows.
+UPDATE ticket_status_history AS h
+SET changed_at = t.resolved_at
+FROM tickets AS t
+WHERE h.ticket_id = t.ticket_id
+  AND h.old_status = 'In Progress'
+  AND h.new_status = 'Resolved';
 
 -- ========================================
--- 9. COMMENTS (20)
+-- 8. COMMENTS (20)
 -- ========================================
 
 INSERT INTO comments
