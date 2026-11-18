@@ -94,7 +94,7 @@ FROM (
     VALUES
     (1, 1, 1, NULL, NULL,
      'Wi-Fi unavailable', 'Cannot connect to campus Wi-Fi', 'High'),
-    (2, 2, 4, NULL, 1,
+    (2, 2, 2, NULL, 1,
      'Computer not starting', 'Lab computer will not boot', 'High'),
     (3, 3, 3, NULL, 2,
      'Application crash', 'Software closes unexpectedly', 'Medium'),
@@ -127,7 +127,7 @@ FROM (
      'Network timeout', 'Network requests frequently time out', 'Medium'),
     (17, 2, 2, 1, 1,
      'Computer freezing', 'Lab computer freezes repeatedly', 'High'),
-    (18, 3, 3, 2, 3,
+    (18, 3, 2, 2, 3,
      'Damaged mouse', 'Mouse buttons are not working', 'Low'),
     (19, 4, 4, 3, NULL,
      'Account permissions', 'Access to shared files denied', 'Medium'),
