@@ -313,7 +313,27 @@ END $$;
 
 
 -- ==========================================
--- TEST 15: One history row per status change
+-- TEST 15: Room code must match the computer code
+-- ==========================================
+-- room_code repeats the room part of computer_code.
+-- A code that disagrees with its room is rejected.
+
+DO $$
+BEGIN
+    BEGIN
+        INSERT INTO computers (computer_code, room_code)
+        VALUES ('999-01', '123');
+
+        RAISE EXCEPTION 'TEST 15 FAILED: Room mismatch accepted';
+    EXCEPTION
+        WHEN check_violation THEN
+            RAISE NOTICE 'TEST 15 PASSED: Room mismatch rejected';
+    END;
+END $$;
+
+
+-- ==========================================
+-- TEST 16: One history row per status change
 -- ==========================================
 -- Guards against duplicate history rows when
 -- the trigger and a manual INSERT both write one.
@@ -336,7 +356,7 @@ BEGIN
       AND status = 'In Progress';
 
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'TEST 15 FAILED: Ticket 14 was not In Progress';
+        RAISE EXCEPTION 'TEST 16 FAILED: Ticket 14 was not In Progress';
     END IF;
 
     SELECT COUNT(*) INTO after_count
@@ -345,11 +365,11 @@ BEGIN
 
     IF after_count - before_count <> 1 THEN
         RAISE EXCEPTION
-            'TEST 15 FAILED: % history rows added, expected 1',
+            'TEST 16 FAILED: % history rows added, expected 1',
             after_count - before_count;
     END IF;
 
-    RAISE NOTICE 'TEST 15 PASSED: Exactly one history row added';
+    RAISE NOTICE 'TEST 16 PASSED: Exactly one history row added';
 END $$;
 
 

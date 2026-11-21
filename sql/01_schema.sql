@@ -33,7 +33,12 @@ CREATE TABLE computers (
     computer_code VARCHAR(30) NOT NULL,
     room_code VARCHAR(20) NOT NULL,
     location_text TEXT,
-    retired_at TIMESTAMPTZ
+    retired_at TIMESTAMPTZ,
+    -- room_code repeats the room part of computer_code (for example,
+    -- 423 in 423-01). This is a deliberate redundancy kept for simple
+    -- room queries. The constraint stops the two values disagreeing.
+    CONSTRAINT chk_computer_code_room
+        CHECK (split_part(computer_code, '-', 1) = room_code)
 );
 
 -- A room-based code may be reused after the previous computer is retired.
