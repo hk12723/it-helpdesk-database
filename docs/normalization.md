@@ -58,8 +58,11 @@ There are no composite candidate keys identified by the current
 business rules, so there are no partial-key dependencies.
 The tables therefore satisfy 2NF.
 
-The nullable computers.computer_code is not a candidate key for
-all computer records because retired computers may have no code.
+computers.computer_code is not a candidate key of the whole table.
+A retired computer keeps its last code, so the same code can appear
+on a retired row and on an active row. The partial unique index
+uq_active_computer_code makes the code unique only among active
+computers (WHERE retired_at IS NULL).
 
 ## 3. Third Normal Form (3NF)
 
@@ -75,13 +78,13 @@ about its own subject:
 
 | Table | Facts stored |
 |---|---|
-| requesters | Requester names, email, and requester type |
+| requesters | Requester names, email, and requester role |
 | technicians | Technician names and email |
 | categories | Category name and description |
-| computers | Current computer code, current location, and active state |
+| computers | Current computer code, room code, location text, and retirement time |
 | tickets | Reported problem, references, priority, status, and timestamps |
 | comments | Ticket reference, author reference, comment text, and timestamp |
-| ticket_status_history | Ticket reference, old and new status, actor, and timestamp |
+| ticket_status_history | Ticket reference, old and new status, assigned technician, and timestamp |
 
 Requester names and emails are stored in requesters, rather than
 copied into every ticket.
@@ -105,9 +108,9 @@ obtained by joining tickets with requesters.
 
 ### Ticket location and computer location
 
-computers.location describes the computer's current location.
+computers.location_text describes the computer's current location.
 
-tickets.location records where the problem was reported.
+tickets.location_text records where the problem was reported.
 
 These attributes represent different facts. Moving a computer
 changes its current location but does not change previous tickets.
@@ -115,9 +118,27 @@ changes its current location but does not change previous tickets.
 Therefore, computer_id does not determine the historical location
 of every ticket associated with that computer.
 
-The computer_code is treated as a university label. Although a
-label such as 423-14 includes room information, the database does
-not store separately derived room-number or computer-number columns.
+### Deliberate exception: computers.room_code
+
+A computer label such as 423-01 contains the room number 423.
+The table also stores room_code. Under the documented rule, this gives:
+
+computer_id -> computer_code -> room_code
+
+This is a transitive dependency: a non-key attribute (computer_code)
+determines another non-key attribute (room_code). Strictly, the
+computers table therefore does not satisfy 3NF.
+
+The column is kept on purpose, to make room-based queries simple
+and readable. The redundancy is controlled:
+- The constraint chk_computer_code_room rejects a row where room_code
+  differs from the part of computer_code before the first "-".
+- When a computer moves, computer_code, room_code and location_text
+  must be updated together.
+
+The constraint prevents inconsistent rows, but it does not remove the
+redundancy. The strictly normalized alternative is to drop room_code
+and derive the room with split_part(computer_code, '-', 1).
 
 ### Current status and status history
 
@@ -125,14 +146,16 @@ tickets.status stores the ticket's current state.
 
 ticket_status_history stores individual status-change events.
 
-Keeping the current status alongside its history requires
-consistency controls, but does not by itself violate 3NF.
+The current status can also be found from the latest history row.
+This is a redundancy across two tables, not a dependency inside one
+table, so it does not by itself violate 3NF. It requires consistency
+controls.
 
-Every status change must update tickets and insert its history
-entry in the same transaction.
-
-The initial Open state is represented by tickets.created_at.
-History entries record subsequent changes.
+The triggers trg_ticket_created and trg_ticket_status_changed write
+the history rows in the same transaction as the ticket change.
+The first row of each ticket records its creation (old status empty,
+new status Open). The validation script checks that every ticket's
+current status equals its latest history status.
 
 ## 4. Anomalies Avoided
 
@@ -161,18 +184,20 @@ last ticket in a category could remove the category's definition.
 
 The categories table preserves that definition independently.
 
-Historical record retention and permitted deletions must also
-be protected by the project's deletion policy and foreign keys.
+All foreign keys use ON DELETE RESTRICT, so a requester, technician,
+category, or computer that is still referenced by tickets cannot be
+deleted. This protects the historical records.
 
 ## 5. Conclusion
 
-Under the documented business rules, the seven tables satisfy
-1NF, 2NF, and 3NF.
+Under the documented business rules, all tables satisfy 1NF and 2NF.
+All tables satisfy 3NF except computers, which keeps the deliberate,
+controlled redundancy room_code described above.
 
 Foreign keys connect related records without copying their
 descriptive details into other tables.
 
 Normalization does not enforce every business rule. Status
 transitions, history consistency, timestamps, and computer
-retirement rules require additional database constraints or
-transaction logic.
+retirement rules are enforced by CHECK constraints, a partial unique
+index, and three triggers, and are tested in tests/validation.sql.

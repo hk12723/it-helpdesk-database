@@ -272,20 +272,21 @@ See `sql/06_indexes.sql`.
 
 ## 10. Data Validation
 
-The validation script tests database integrity, including:
+The validation script runs 16 tests covering database integrity rules, including:
 
-- Duplicate email rejection.
-- Invalid requester roles.
-- Invalid ticket statuses and priorities.
-- Invalid foreign-key references.
-- Missing or inconsistent resolution timestamps.
-- Missing technician assignments.
-- Blank ticket titles.
-- Ticket-status history consistency.
+- Rejection of duplicate email addresses and invalid requester roles.
+- Rejection of invalid ticket statuses, priorities, and foreign-key references.
+- Rejection of missing or inconsistent resolution timestamps.
+- Rejection of ticket statuses that require a technician when none is assigned.
+- Rejection of blank ticket titles.
+- Rejection of tickets linked to retired computers.
+- Rejection of computer records when the part of `computer_code` before the first hyphen differs from `room_code`, enforced by `chk_computer_code_room`.
 
-Tests are designed to avoid permanently modifying the sample dataset.
+The script also runs two consistency checks, including a check that each
+ticket's current status matches its latest status history entry. It ends
+with `ROLLBACK` to discard changes to the sample rows made during testing.
 
-See `tests/validation.sql`.
+See [tests/validation.sql](tests/validation.sql).
 
 ## 11. Backup and Recovery
 
