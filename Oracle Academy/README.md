@@ -7,7 +7,7 @@ This file records my Oracle certification and learning badges as supporting evid
 
 | Credential | Type | Earned | Expires | Proof |
 | --- | --- | --- | --- | --- |
-| Oracle AI Database Certified Foundations Associate | Certification | 21 Oct 2026 | 21 Oct 2028 | Oracle achievements screenshot |
+| Oracle AI Database Certified Foundations Associate | Certification | 21 Oct 2026 | 21 Oct 2028 | Oracle Academy/Oracle AI Database Certified Foundations Associate.pdf |
 | Oracle Database Explorer | Learning badge | 19 Nov 2026 | | Oracle achievements screenshot |
 | Oracle SQL Explorer | Learning badge | 19 Nov 2026 | | Oracle achievements screenshot |
 
