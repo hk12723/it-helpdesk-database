@@ -27,7 +27,3 @@ The total reflects Oracle’s published learning-path durations. The badges docu
 
 [Oracle Training and Certification duration listings](https://learn.oracle.com/ols/home/nan-mudalvan/132718)
 
-## Oracle Academy course requirement
-
-If COM‑424.1 requires a certificate for a specific Oracle Academy course, confirm with the instructor whether the credentials above satisfy that requirement or whether the course completion certificate should be submitted separately.
-
