@@ -30,6 +30,7 @@ The main objectives are to:
 - Demonstrate database transactions and ACID properties.
 - Analyze query execution plans and indexing.
 - Implement and test backup and recovery.
+- Demonstrate an SQL injection attack and two defenses.
 
 ## 3. Database Architecture
 
@@ -115,6 +116,8 @@ it-helpdesk-database/
 │   ├── requirements.md
 │   ├── data-dictionary.md
 │   ├── normalization.md
+│   ├── backup-recovery.md
+│   ├── sql-injection.md
 │   ├── er-diagram.png
 │   └── er-diagram.drawio
 ├── sql/
@@ -125,10 +128,8 @@ it-helpdesk-database/
 │   ├── 05_transactions.sql
 │   ├── 06_indexes.sql
 │   ├── 07_status_triggers.sql
-│   └── 08_computer_retirement.sql
-├── tests/
-│   └── validation.sql
-└── evidence/
+│   ├── 08_computer_retirement.sql
+│   └── 09_sql_injection_demo.sql
 ```
 
 Scripts 07 and 08 are standalone installation scripts for upgrading an existing database. Their trigger definitions are also included in the main schema script.
@@ -306,9 +307,28 @@ pg_restore -h localhost -U postgres -d it_helpdesk_restore --no-owner --no-privi
 
 Recovery verification includes comparing table counts, ticket records, history records, constraints, indexes, and representative query results.
 
-Backup archives and database credentials should not be committed to GitHub.
+Backup archives and database credentials should not be committed to 
+GitHub.
+Full procedure and verification results: [docs/backup-recovery.md](docs/backup-recovery.md).
 
-## 12. Current Limitations
+## 12. SQL Injection Demonstration
+
+The project demonstrates an SQL injection attack on a deliberately vulnerable
+search function and two defenses: a parameterized query and a limited database
+role. It runs only in a disposable test database, `it_helpdesk_injection`, never
+in `it_helpdesk`.
+
+Run it after loading `sql/01_schema.sql` and `sql/02_sample_data.sql` into the
+test database:
+
+    psql -h localhost -U postgres -d it_helpdesk_injection -f sql/09_sql_injection_demo.sql
+
+The final `permission denied` error is expected. It shows the limited role
+blocking the attack.
+
+Explanation, results and limits: [docs/sql-injection.md](docs/sql-injection.md).
+
+## 13. Current Limitations
 
 The current implementation is a relational database project rather than a production help desk application.
 
@@ -326,7 +346,7 @@ Ticket-history attribution uses the assigned technician rather than an independe
 
 The sample data is fictional and is intended for educational demonstration, not real university operations.
 
-## 13. Future Improvements
+## 14. Future Improvements
 
 Possible future development includes:
 
@@ -339,7 +359,7 @@ Possible future development includes:
 
 These extensions are outside the current academic project scope.
 
-## 14. Academic Context
+## 15. Academic Context
 
 This is an individual academic database project developed for coursework at the American University of Central Asia.
 
