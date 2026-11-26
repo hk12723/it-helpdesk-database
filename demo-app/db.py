@@ -31,3 +31,25 @@ def change_status(ticket_id, new_status, technician_id):
             """,
             (new_status, technician_id, new_status, ticket_id),
         )
+
+
+def create_ticket(requester_id, category_id, computer_id,
+                  title, description, location_text, priority):
+    """Create a ticket and return its new ID.
+
+    Status and creation time come from the database defaults.
+    The database constraints and triggers decide whether the ticket is valid.
+    """
+    with get_connection() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO tickets
+                (requester_id, category_id, computer_id,
+                 title, description, location_text, priority)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            RETURNING ticket_id
+            """,
+            (requester_id, category_id, computer_id,
+             title, description, location_text, priority),
+        ).fetchone()
+    return row[0]
