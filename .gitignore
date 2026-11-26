@@ -17,3 +17,4 @@ desktop.ini
 .DS_Store
 exports/
 .venv/
+__pycache__/
