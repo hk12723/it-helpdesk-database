@@ -5,14 +5,34 @@
   <title>IT Help Desk Demo</title>
   <style>
     body { font-family: sans-serif; margin: 2rem; }
-    table { border-collapse: collapse; }
+    table { border-collapse: collapse; margin-top: 1rem; }
     th, td { border: 1px solid #999; padding: 6px 12px; text-align: left; }
+    form { margin: 1rem 0; }
   </style>
 </head>
 <body>
   <h1>IT Help Desk: all tickets</h1>
+
+  {% if message %}
+  <p><strong>{{ message }}</strong></p>
+  {% endif %}
+
+  <form method="post" action="/change-status">
+    Ticket ID <input name="ticket_id" type="number" required>
+    New status
+    <select name="new_status">
+      <option>In Progress</option>
+      <option>Resolved</option>
+      <option>Open</option>
+    </select>
+    Technician ID <input name="technician_id" type="number" required>
+    <button type="submit">Change</button>
+  </form>
+
   <table>
-    <tr><th>ID</th><th>Title</th><th>Status</th><th>Priority</th><th>Requester</th></tr>
+    <tr>
+      <th>ID</th><th>Title</th><th>Status</th><th>Priority</th><th>Requester</th>
+    </tr>
     {% for t in tickets %}
     <tr>
       <td>{{ t[0] }}</td><td>{{ t[1] }}</td><td>{{ t[2] }}</td>

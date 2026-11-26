@@ -1,12 +1,14 @@
-from flask import Flask, render_template
+import psycopg
+from flask import Flask, redirect, render_template, request, url_for
 
-from db import get_connection
+from db import change_status, get_connection
 
 app = Flask(__name__)
 
 
 @app.route("/")
 def ticket_list():
+    message = request.args.get("message")
     with get_connection() as conn:
         rows = conn.execute(
             """
@@ -17,4 +19,18 @@ def ticket_list():
             ORDER BY t.ticket_id
             """
         ).fetchall()
-    return render_template("tickets.html", tickets=rows)
+    return render_template("tickets.html", tickets=rows, message=message)
+
+
+@app.route("/change-status", methods=["POST"])
+def change_status_route():
+    ticket_id = int(request.form["ticket_id"])
+    new_status = request.form["new_status"]
+    technician_id = int(request.form["technician_id"])
+    try:
+        change_status(ticket_id, new_status, technician_id)
+        message = f"Ticket {ticket_id} is now {new_status}."
+    except psycopg.Error as error:
+        reason = error.diag.message_primary or str(error)
+        message = f"Rejected by the database: {reason}"
+    return redirect(url_for("ticket_list", message=message))
