@@ -58,7 +58,7 @@ Stores university computers.
 - A replacement physical computer receives a new `computer_id`.
 - Trigger `trg_validate_ticket_computer` rejects a new or changed ticket reference to a retired computer.
 - `room_code` repeats the room part of `computer_code` (for example, `423` in `423-01`). The constraint `chk_computer_code_room` rejects a row where the two disagree.
-- When a computer moves, update `computer_code`, `room_code`, and `location_text` in the same `UPDATE`. Changing only the code is rejected.
+- - When a computer moves to another room, update `computer_code`, `room_code`, and `location_text` in the same `UPDATE`. Changing the room part of the code without changing `room_code` is rejected by `chk_computer_code_room`.
 - The database does not keep a history of computer moves or past codes.
 
 ## 5. tickets
@@ -117,7 +117,7 @@ Stores a record of each ticket's creation and status changes.
 | changed_at | TIMESTAMPTZ | NOT NULL; default current timestamp |
 
 ### Rules
-- Rows are created automatically by triggers and never inserted by hand.
+- - Rows are created automatically by triggers. The schema does not block manual inserts, so scripts and applications must not insert history rows directly.
 - Trigger `trg_ticket_created` writes the first row when a ticket is created: `old_status` is NULL, `new_status` is Open, and `changed_by` is NULL.
 - Trigger `trg_ticket_status_changed` writes one row for each valid status change, in the same transaction as the ticket update. If the transaction is rolled back, the history row is rolled back too.
 - `old_status` must differ from `new_status` (`chk_status_changed`).

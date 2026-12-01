@@ -46,8 +46,8 @@
     It does not identify an authenticated user.
 
 11. Each university computer has a permanent internal computer_id.
-    Every active computer must have a current computer_code,
-    such as 423-14, and no two active computers may share a code.
+        Every computer must have a computer_code, such as 423-14,
+    and no two active computers may share a code.
     When a computer is retired, its record is kept to preserve
     ticket history. A retired computer keeps its last code, but that
     code may be reused by a replacement computer.

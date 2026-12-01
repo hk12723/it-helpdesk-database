@@ -1,6 +1,6 @@
 <mxfile host="app.diagrams.net">
   <diagram id="NbOwkqoJTk_4Jboa17RQ" name="Страница-1">
-    <mxGraphModel dx="1464" dy="1324" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="1981" dy="1104" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -769,7 +769,7 @@
         <mxCell id="Qt53dG-MLKGKxt-wMmz9-170" edge="1" parent="1" source="Qt53dG-MLKGKxt-wMmz9-70" style="edgeStyle=entityRelationEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;defaultLabelBackgroundColor=page;endArrow=ERzeroToMany;endFill=0;startArrow=ERmandOne;startFill=0;" target="Qt53dG-MLKGKxt-wMmz9-144">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="Qt53dG-MLKGKxt-wMmz9-171" edge="1" parent="1" source="Qt53dG-MLKGKxt-wMmz9-23" style="edgeStyle=entityRelationEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;defaultLabelBackgroundColor=page;endArrow=ERzeroToMany;endFill=0;startArrow=ERmandOne;startFill=0;" target="Qt53dG-MLKGKxt-wMmz9-156">
+        <mxCell id="Qt53dG-MLKGKxt-wMmz9-171" edge="1" parent="1" source="Qt53dG-MLKGKxt-wMmz9-23" style="edgeStyle=entityRelationEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;defaultLabelBackgroundColor=page;endArrow=ERzeroToMany;endFill=0;startArrow=ERzeroToOne;startFill=0;" target="Qt53dG-MLKGKxt-wMmz9-156">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>
