@@ -1,0 +1,129 @@
+/******** QUERY *********/
+SELECT
+    tablename,
+    indexname,
+    indexdef
+FROM pg_indexes
+WHERE schemaname = 'public'
+ORDER BY tablename, indexname;
+/************************/
+
+       tablename       |          indexname           |                                                        indexdef                                                        
+-----------------------+------------------------------+------------------------------------------------------------------------------------------------------------------------
+ categories            | categories_category_name_key | CREATE UNIQUE INDEX categories_category_name_key ON public.categories USING btree (category_name)
+ categories            | categories_pkey              | CREATE UNIQUE INDEX categories_pkey ON public.categories USING btree (category_id)
+ comments              | comments_pkey                | CREATE UNIQUE INDEX comments_pkey ON public.comments USING btree (comment_id)
+ computers             | computers_pkey               | CREATE UNIQUE INDEX computers_pkey ON public.computers USING btree (computer_id)
+ computers             | uq_active_computer_code      | CREATE UNIQUE INDEX uq_active_computer_code ON public.computers USING btree (computer_code) WHERE (retired_at IS NULL)
+ requesters            | requesters_email_key         | CREATE UNIQUE INDEX requesters_email_key ON public.requesters USING btree (email)
+ requesters            | requesters_pkey              | CREATE UNIQUE INDEX requesters_pkey ON public.requesters USING btree (requester_id)
+ technicians           | technicians_email_key        | CREATE UNIQUE INDEX technicians_email_key ON public.technicians USING btree (email)
+ technicians           | technicians_pkey             | CREATE UNIQUE INDEX technicians_pkey ON public.technicians USING btree (technician_id)
+ ticket_status_history | ticket_status_history_pkey   | CREATE UNIQUE INDEX ticket_status_history_pkey ON public.ticket_status_history USING btree (history_id)
+ tickets               | tickets_pkey                 | CREATE UNIQUE INDEX tickets_pkey ON public.tickets USING btree (ticket_id)
+(11 rows)
+
+/******** QUERY *********/
+ANALYZE tickets;
+/************************/
+
+ANALYZE
+/******** QUERY *********/
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT
+    ticket_id,
+    title,
+    status,
+    assigned_technician_id
+FROM tickets
+WHERE assigned_technician_id = 2;
+/************************/
+
+                                                 QUERY PLAN                                                  
+-------------------------------------------------------------------------------------------------------------
+ Seq Scan on tickets  (cost=0.00..2891.38 rows=533 width=35) (actual time=0.033..12.399 rows=507.00 loops=1)
+   Filter: (assigned_technician_id = 2)
+   Rows Removed by Filter: 99523
+   Buffers: shared hit=1641
+ Planning:
+   Buffers: shared hit=24
+ Planning Time: 0.415 ms
+ Execution Time: 12.470 ms
+(8 rows)
+
+/******** QUERY *********/
+CREATE INDEX IF NOT EXISTS idx_tickets_technician
+ON tickets (assigned_technician_id);
+/************************/
+
+CREATE INDEX
+/******** QUERY *********/
+ANALYZE tickets;
+/************************/
+
+ANALYZE
+/******** QUERY *********/
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT
+    ticket_id,
+    title,
+    status,
+    assigned_technician_id
+FROM tickets
+WHERE assigned_technician_id = 2;
+/************************/
+
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on tickets  (cost=8.79..1177.38 rows=580 width=35) (actual time=0.364..1.554 rows=507.00 loops=1)
+   Recheck Cond: (assigned_technician_id = 2)
+   Heap Blocks: exact=501
+   Buffers: shared hit=501 read=2
+   ->  Bitmap Index Scan on idx_tickets_technician  (cost=0.00..8.64 rows=580 width=0) (actual time=0.238..0.239 rows=507.00 loops=1)
+         Index Cond: (assigned_technician_id = 2)
+         Index Searches: 1
+         Buffers: shared read=2
+ Planning:
+   Buffers: shared hit=14 read=1
+ Planning Time: 0.370 ms
+ Execution Time: 1.646 ms
+(12 rows)
+
+/******** QUERY *********/
+CREATE INDEX IF NOT EXISTS idx_tickets_status
+ON tickets (status);
+/************************/
+
+CREATE INDEX
+/******** QUERY *********/
+CREATE INDEX IF NOT EXISTS idx_tickets_created_at
+ON tickets (created_at DESC);
+/************************/
+
+CREATE INDEX
+/******** QUERY *********/
+CREATE INDEX IF NOT EXISTS idx_tickets_computer
+ON tickets (computer_id);
+/************************/
+
+CREATE INDEX
+/******** QUERY *********/
+SELECT
+    tablename,
+    indexname,
+    indexdef
+FROM pg_indexes
+WHERE schemaname = 'public'
+  AND tablename = 'tickets'
+ORDER BY indexname;
+/************************/
+
+ tablename |       indexname        |                                          indexdef                                          
+-----------+------------------------+--------------------------------------------------------------------------------------------
+ tickets   | idx_tickets_computer   | CREATE INDEX idx_tickets_computer ON public.tickets USING btree (computer_id)
+ tickets   | idx_tickets_created_at | CREATE INDEX idx_tickets_created_at ON public.tickets USING btree (created_at DESC)
+ tickets   | idx_tickets_status     | CREATE INDEX idx_tickets_status ON public.tickets USING btree (status)
+ tickets   | idx_tickets_technician | CREATE INDEX idx_tickets_technician ON public.tickets USING btree (assigned_technician_id)
+ tickets   | tickets_pkey           | CREATE UNIQUE INDEX tickets_pkey ON public.tickets USING btree (ticket_id)
+(5 rows)
+
