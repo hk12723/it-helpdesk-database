@@ -31,6 +31,10 @@ The main objectives are to:
 - Analyze query execution plans and indexing.
 - Implement and test backup and recovery.
 - Demonstrate an SQL injection attack and two defenses.
+- - Protect referenced data from deletion with `ON DELETE RESTRICT`.
+- Export and import data using CSV files.
+- Apply least privilege with a limited database role.
+- Present the database through a small local demo application.
 
 ## 3. Database Architecture
 
@@ -314,6 +318,12 @@ ticket's current status matches its latest status history entry. It ends
 with `ROLLBACK` to discard changes to the sample rows made during testing.
 
 See [tests/validation.sql](tests/validation.sql).
+### Delete Protection
+
+`sql/10_data_operations.sql` shows that a row which other rows depend on
+cannot be deleted. For example, deleting a requester who still has tickets
+fails because the foreign key uses `ON DELETE RESTRICT`. This keeps ticket
+history complete: tickets never lose their requester.
 
 ## 11. Backup and Recovery
 
@@ -336,6 +346,13 @@ Recovery verification includes comparing table counts, ticket records, history r
 Backup archives and database credentials should not be committed to 
 GitHub.
 Full procedure and verification results: [docs/backup-recovery.md](docs/backup-recovery.md).
+### CSV Export and Import
+
+`sql/11_import_export.sql` exports a ticket status report to
+`exports/ticket_status_report.csv` with `\copy`, then imports the same file
+into the table `imported_status_report`. `\copy` runs on the client side, so
+it needs no superuser rights. The script uses a relative path, so run `psql`
+from the repository root folder.    
 
 ## 12. SQL Injection Demonstration
 
