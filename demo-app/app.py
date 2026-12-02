@@ -6,13 +6,21 @@ from flask import Flask, redirect, render_template, request, session, url_for
 from db import change_status, create_ticket, get_connection
 
 app = Flask(__name__)
-# NEW: signs the session cookie so the browser cannot change it.
+# Signs the session cookie so the browser cannot change it.
 # A new random key at each start means everyone chooses a user again
 # after a restart. That is acceptable for a local demo.
 app.secret_key = os.urandom(32)
 
 
-# NEW: demo user switcher (not authentication)
+# NEW
+def current_user_id(role):
+    """Return the chosen user's id if they have this role, otherwise None."""
+    if session.get("role") == role:
+        return session["user_id"]
+    return None
+
+
+# Demo user switcher (not authentication)
 @app.route("/choose", methods=["GET", "POST"])
 def choose_user():
     if request.method == "POST":
@@ -57,19 +65,61 @@ def choose_user():
     )
 
 
-# NEW
 @app.route("/switch-user")
 def switch_user():
     session.clear()
     return redirect(url_for("choose_user"))
 
 
+# NEW: requester page, shows only this requester's tickets
+@app.route("/requester")
+def requester_page():
+    requester_id = current_user_id("requester")
+    if requester_id is None:
+        return redirect(url_for("ticket_list"))
+    with get_connection() as conn:
+        my_tickets = conn.execute(
+            """
+            SELECT t.ticket_id, t.title, c.category_name, t.priority, t.status,
+                   to_char(t.created_at, 'YYYY-MM-DD HH24:MI'),
+                   COALESCE(te.first_name || ' ' || te.last_name, 'Not assigned yet')
+            FROM tickets AS t
+            JOIN categories AS c ON c.category_id = t.category_id
+            LEFT JOIN technicians AS te ON te.technician_id = t.assigned_technician_id
+            WHERE t.requester_id = %s
+            ORDER BY t.created_at DESC
+            """,
+            (requester_id,),
+        ).fetchall()
+        categories = conn.execute(
+            "SELECT category_id, category_name FROM categories ORDER BY category_name"
+        ).fetchall()
+        computers = conn.execute(
+            """
+            SELECT computer_id,
+                   computer_code || CASE WHEN retired_at IS NOT NULL
+                                         THEN ' (retired)' ELSE '' END
+            FROM computers
+            ORDER BY computer_code
+            """
+        ).fetchall()
+    return render_template(
+        "requester.html",
+        my_tickets=my_tickets,
+        categories=categories,
+        computers=computers,
+        message=request.args.get("message"),
+    )
+
+
 @app.route("/")
 def ticket_list():
-    # NEW: nobody chosen yet -> go to the switcher first
     if "role" not in session:
         return redirect(url_for("choose_user"))
     message = request.args.get("message")
+    # NEW: requesters have their own page
+    if session["role"] == "requester":
+        return redirect(url_for("requester_page", message=message))
     with get_connection() as conn:
         tickets = conn.execute(
             """
@@ -120,9 +170,13 @@ def change_status_route():
     return redirect(url_for("ticket_list", message=message))
 
 
+# CHANGED: requester id comes from the session, not from the form
 @app.route("/create-ticket", methods=["POST"])
 def create_ticket_route():
-    requester_id = int(request.form["requester_id"])
+    requester_id = current_user_id("requester")
+    if requester_id is None:
+        return redirect(url_for("ticket_list",
+                                message="Rejected: only requesters can create tickets."))
     category_id = int(request.form["category_id"])
     computer_id = int(request.form["computer_id"]) if request.form["computer_id"] else None
     title = request.form["title"]
@@ -136,4 +190,4 @@ def create_ticket_route():
     except psycopg.Error as error:
         reason = error.diag.message_primary or str(error)
         message = f"Rejected by the database: {reason}"
-    return redirect(url_for("ticket_list", message=message))
+    return redirect(url_for("requester_page", message=message))

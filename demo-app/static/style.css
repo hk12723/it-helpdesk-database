@@ -95,3 +95,12 @@ tr:nth-child(even) td { background: #f9fafc; }
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 1rem;
 }
+/* Form fields in two columns; .wide spans both */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0.25rem 1.25rem;
+}
+.form-grid label { display: flex; flex-direction: column; gap: 0.25rem; }
+.form-grid .wide { grid-column: 1 / -1; }
+textarea { font: inherit; padding: 0.35rem 0.5rem; border: 1px solid var(--border); border-radius: 4px; }
