@@ -1,23 +1,7 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>IT Help Desk Demo</title>
-  <style>
-    body { font-family: sans-serif; margin: 2rem; }
-    table { border-collapse: collapse; margin-top: 1rem; }
-    th, td { border: 1px solid #999; padding: 6px 12px; text-align: left; }
-    form { margin: 1rem 0; }
-    fieldset { margin: 1rem 0; }
-    label { display: block; margin: 4px 0; }
-  </style>
-</head>
-<body>
-  <h1>IT Help Desk Demo</h1>
+{% extends "base.html" %}
 
-  {% if message %}
-  <p><strong>{{ message }}</strong></p>
-  {% endif %}
+{% block content %}
+  <h1>Tickets</h1>
 
   <fieldset>
     <legend>Requester: create a ticket</legend>
@@ -78,5 +62,4 @@
     </tr>
     {% endfor %}
   </table>
-</body>
-</html>
+{% endblock %}

@@ -1,0 +1,80 @@
+/* IT Help Desk demo - shared styles.
+   Colors are AUCA-like (blue and gold), defined once here. */
+:root {
+  --blue: #0033a0;
+  --blue-dark: #002270;
+  --gold: #f2b705;
+  --bg: #f5f7fb;
+  --text: #1f2933;
+  --border: #d5dbe5;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.container { max-width: 960px; margin: 0 auto; padding: 0 1rem; }
+
+/* Header */
+.site-header {
+  background: var(--blue);
+  color: white;
+  border-bottom: 4px solid var(--gold);
+  padding: 0.9rem 0;
+}
+.brand { font-size: 1.3rem; font-weight: 600; }
+.tag { margin-left: 0.75rem; font-size: 0.85rem; opacity: 0.85; }
+
+main { padding: 1.5rem 1rem; }
+h1 { color: var(--blue-dark); font-size: 1.5rem; }
+
+/* Result message: green for success, red when the database rejects */
+.message {
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  background: #e7f5ec;
+  border: 1px solid #9fd3b3;
+}
+.message.error { background: #fdecec; border-color: #f0a8a8; }
+
+/* Forms */
+fieldset {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+  margin: 1rem 0;
+}
+legend { font-weight: 600; color: var(--blue-dark); padding: 0 0.4rem; }
+label { display: block; margin: 0.5rem 0; font-size: 0.95rem; }
+input, select {
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+button {
+  font: inherit;
+  background: var(--blue);
+  color: white;
+  border: none;
+  border-radius: 4px;
+  padding: 0.45rem 1rem;
+  margin-top: 0.5rem;
+  cursor: pointer;
+}
+button:hover { background: var(--blue-dark); }
+
+/* Ticket table */
+table { width: 100%; border-collapse: collapse; background: white; margin-top: 1rem; }
+th, td { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); text-align: left; }
+th { background: var(--blue); color: white; }
+tr:nth-child(even) td { background: #f9fafc; }
+
+.footer { color: #6b7280; font-size: 0.8rem; padding: 1.5rem 1rem; }
