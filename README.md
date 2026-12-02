@@ -354,14 +354,34 @@ blocking the attack.
 
 Explanation, results and limits: [docs/sql-injection.md](docs/sql-injection.md).
 
-## 13. Current Limitations
+## 13. Local Demo Application
+
+The `demo-app/` folder contains a small Flask application that presents the
+database during the defense. It lists tickets, creates a ticket, and changes
+a ticket's status.
+
+- It uses a separate database, `it_helpdesk_demo`, so the main `it_helpdesk`
+  database is never changed by testing.
+- It connects as the limited role `demo_app` (`sql/12_demo_app_role.sql`),
+  not as `postgres`.
+- All queries with user input use parameters, so the injection shown in
+  section 12 is not possible through the app.
+- Business rules are enforced by the database (constraints and triggers);
+  the app only shows the result or the database error.
+
+It is a local demonstration only: no login, Flask development server.
+Setup and run instructions: [demo-app/README.md](demo-app/README.md).
+
+## 14. Current Limitations
 
 The current implementation is a relational database project rather than a production help desk application.
 
 It does not include:
 
-- A web or mobile user interface.
-- User authentication and permission management.
+- A production web or mobile interface. The `demo-app/` folder contains only a
+  small local Flask demo for presenting the database.
+- User login and authentication. Access is limited only at the database level,
+  through the `demo_app` role (see `sql/12_demo_app_role.sql`).
 - Email or push notifications.
 - File attachments.
 - Service-level agreement (SLA) monitoring.
@@ -372,7 +392,7 @@ Ticket-history attribution uses the assigned technician rather than an independe
 
 The sample data is fictional and is intended for educational demonstration, not real university operations.
 
-## 14. Future Improvements
+## 15. Future Improvements
 
 Possible future development includes:
 
@@ -385,7 +405,7 @@ Possible future development includes:
 
 These extensions are outside the current academic project scope.
 
-## 15. Academic Context
+## 16. Academic Context
 
 This is an individual academic database project developed for coursework at the American University of Central Asia.
 
