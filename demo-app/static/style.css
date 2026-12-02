@@ -104,3 +104,16 @@ tr:nth-child(even) td { background: #f9fafc; }
 .form-grid label { display: flex; flex-direction: column; gap: 0.25rem; }
 .form-grid .wide { grid-column: 1 / -1; }
 textarea { font: inherit; padding: 0.35rem 0.5rem; border: 1px solid var(--border); border-radius: 4px; }
+/* Technician page: filter tabs and per-row status form */
+.tabs { display: flex; gap: 0.5rem; margin: 0.5rem 0 0.25rem; }
+.tabs a {
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: white;
+  color: var(--blue-dark);
+  text-decoration: none;
+}
+.tabs a.active { background: var(--blue); border-color: var(--blue); color: white; }
+.row-form { display: flex; gap: 0.4rem; align-items: center; margin: 0; }
+.row-form button { margin-top: 0; padding: 0.3rem 0.7rem; }

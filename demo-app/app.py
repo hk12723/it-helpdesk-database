@@ -26,6 +26,14 @@ FRIENDLY_MESSAGES = {
     "tickets_assigned_technician_id_fkey": "The chosen technician does not exist.",
 }
 
+# Technician page filters. The browser sends only the key; the SQL
+# condition comes from this fixed list (whitelisting).
+TECHNICIAN_VIEWS = {
+    "all": ("All tickets", "TRUE"),
+    "mine": ("Assigned to me", "t.assigned_technician_id = %(me)s"),
+    "unassigned": ("Unassigned", "t.assigned_technician_id IS NULL"),
+}
+
 
 def database_error_message(error):
     """Turn a PostgreSQL error into a message the user can understand."""
@@ -37,12 +45,23 @@ def database_error_message(error):
     return f"Rejected by the database: {reason}"
 
 
-# NEW
 def current_user_id(role):
     """Return the chosen user's id if they have this role, otherwise None."""
     if session.get("role") == role:
         return session["user_id"]
     return None
+
+
+@app.route("/")
+def home():
+    """Send each user to their own page."""
+    message = request.args.get("message")
+    role = session.get("role")
+    if role == "requester":
+        return redirect(url_for("requester_page", message=message))
+    if role == "technician":
+        return redirect(url_for("technician_page", message=message))
+    return redirect(url_for("choose_user"))
 
 
 # Demo user switcher (not authentication)
@@ -71,7 +90,7 @@ def choose_user():
         session["role"] = role
         session["user_id"] = user_id
         session["name"] = row[0]
-        return redirect(url_for("ticket_list"))
+        return redirect(url_for("home"))
 
     with get_connection() as conn:
         requesters = conn.execute(
@@ -96,12 +115,12 @@ def switch_user():
     return redirect(url_for("choose_user"))
 
 
-# NEW: requester page, shows only this requester's tickets
+# Requester page: only this requester's tickets
 @app.route("/requester")
 def requester_page():
     requester_id = current_user_id("requester")
     if requester_id is None:
-        return redirect(url_for("ticket_list"))
+        return redirect(url_for("home"))
     with get_connection() as conn:
         my_tickets = conn.execute(
             """
@@ -137,69 +156,80 @@ def requester_page():
     )
 
 
-@app.route("/")
-def ticket_list():
-    if "role" not in session:
-        return redirect(url_for("choose_user"))
-    message = request.args.get("message")
-    # NEW: requesters have their own page
-    if session["role"] == "requester":
-        return redirect(url_for("requester_page", message=message))
+# Technician page: all tickets, with filters
+@app.route("/technician")
+def technician_page():
+    technician_id = current_user_id("technician")
+    if technician_id is None:
+        return redirect(url_for("home"))
+    view = request.args.get("view", "all")
+    if view not in TECHNICIAN_VIEWS:
+        view = "all"
+    condition = TECHNICIAN_VIEWS[view][1]
     with get_connection() as conn:
         tickets = conn.execute(
-            """
-            SELECT t.ticket_id, t.title, t.status, t.priority,
-                   r.first_name || ' ' || r.last_name AS requester
+            f"""
+            SELECT t.ticket_id, t.title,
+                   r.first_name || ' ' || r.last_name,
+                   c.category_name, t.priority, t.status,
+                   COALESCE(te.first_name || ' ' || te.last_name, 'Unassigned'),
+                   to_char(t.created_at, 'YYYY-MM-DD')
             FROM tickets AS t
             JOIN requesters AS r ON r.requester_id = t.requester_id
-            ORDER BY t.ticket_id
-            """
-        ).fetchall()
-        requesters = conn.execute(
-            "SELECT requester_id, first_name || ' ' || last_name "
-            "FROM requesters ORDER BY requester_id"
-        ).fetchall()
-        categories = conn.execute(
-            "SELECT category_id, category_name FROM categories ORDER BY category_name"
-        ).fetchall()
-        computers = conn.execute(
-            """
-            SELECT computer_id,
-                   computer_code || CASE WHEN retired_at IS NOT NULL
-                                         THEN ' (retired)' ELSE '' END
-            FROM computers
-            ORDER BY computer_code
-            """
+            JOIN categories AS c ON c.category_id = t.category_id
+            LEFT JOIN technicians AS te ON te.technician_id = t.assigned_technician_id
+            WHERE {condition}
+            ORDER BY CASE t.status WHEN 'Open' THEN 1
+                                   WHEN 'In Progress' THEN 2
+                                   ELSE 3 END,
+                     t.ticket_id
+            """,
+            {"me": technician_id},
         ).fetchall()
     return render_template(
-        "tickets.html",
+        "technician.html",
         tickets=tickets,
-        requesters=requesters,
-        categories=categories,
-        computers=computers,
-        message=message,
+        views=TECHNICIAN_VIEWS,
+        view=view,
+        message=request.args.get("message"),
     )
 
 
+# Technician id comes from the session, not from the form
 @app.route("/change-status", methods=["POST"])
 def change_status_route():
+    technician_id = current_user_id("technician")
+    if technician_id is None:
+        return redirect(url_for("home",
+                                message="Rejected: only technicians can change a status."))
+    view = request.form.get("view", "all")
+    if view not in TECHNICIAN_VIEWS:
+        view = "all"
     ticket_id = int(request.form["ticket_id"])
     new_status = request.form["new_status"]
-    technician_id = int(request.form["technician_id"])
+    # A "change" to the same status would only reassign the ticket
+    # without a history row, so refuse it.
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT status FROM tickets WHERE ticket_id = %s", (ticket_id,)
+        ).fetchone()
+    if row is not None and row[0] == new_status:
+        message = f"Rejected: ticket {ticket_id} is already {new_status}. Nothing was changed."
+        return redirect(url_for("technician_page", view=view, message=message))
     try:
         change_status(ticket_id, new_status, technician_id)
         message = f"Ticket {ticket_id} is now {new_status}."
     except psycopg.Error as error:
-                message = database_error_message(error)
-    return redirect(url_for("ticket_list", message=message))
+        message = database_error_message(error)
+    return redirect(url_for("technician_page", view=view, message=message))
 
 
-# CHANGED: requester id comes from the session, not from the form
+# Requester id comes from the session, not from the form
 @app.route("/create-ticket", methods=["POST"])
 def create_ticket_route():
     requester_id = current_user_id("requester")
     if requester_id is None:
-        return redirect(url_for("ticket_list",
+        return redirect(url_for("home",
                                 message="Rejected: only requesters can create tickets."))
     category_id = int(request.form["category_id"])
     computer_id = int(request.form["computer_id"]) if request.form["computer_id"] else None
