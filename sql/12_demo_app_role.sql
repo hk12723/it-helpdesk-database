@@ -19,8 +19,9 @@ GRANT SELECT ON requesters, technicians, categories, computers, tickets,
 GRANT INSERT ON tickets, comments TO demo_app;
 GRANT UPDATE (status, resolved_at, assigned_technician_id) ON tickets TO demo_app;
 
--- Needed because trg_validate_ticket_computer locks the computer row (FOR SHARE).
--- Column-level only: the app cannot change any real computer data.
+-- Needed because trg_validate_ticket_computer locks the computer row (FOR SHARE),
+-- and FOR SHARE requires UPDATE permission on at least one column.
+-- Side effect: this role could change computers.location_text. The demo app never does.
 GRANT UPDATE (location_text) ON computers TO demo_app;
 
 -- Needed because the status trigger writes history rows with the caller's rights.

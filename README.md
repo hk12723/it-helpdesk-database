@@ -112,27 +112,39 @@ This supports reports identifying computers that repeatedly require maintenance.
 ```text
 it-helpdesk-database/
 ├── README.md
+├── .gitignore
 ├── docs/
-│   ├── requirements.md
-│   ├── data-dictionary.md
-│   ├── normalization.md
-│   ├── backup-recovery.md
-│   ├── sql-injection.md
-│   ├── er-diagram.png
-│   └── er-diagram.drawio
+│   ├── requirements.md          Business rules
+│   ├── data-dictionary.md       Tables, columns, types, constraints
+│   ├── normalization.md         1NF to 3NF explanation
+│   ├── er-diagram.drawio        Editable ER diagram
+│   ├── er-diagram.png           Exported ER diagram
+│   ├── indexing.md              Index test method and results
+│   ├── backup-recovery.md       Backup, restore and verification
+│   └── sql-injection.md         Injection attack and defenses
 ├── sql/
-│   ├── 01_schema.sql
-│   ├── 02_sample_data.sql
-│   ├── 03_basic_queries.sql
-│   ├── 04_advanced_queries.sql
-│   ├── 05_transactions.sql
-│   ├── 06_indexes.sql
-│   ├── 07_status_triggers.sql
-│   ├── 08_computer_retirement.sql
-│   └── 09_sql_injection_demo.sql
+│   ├── 01_schema.sql            Tables, constraints, triggers
+│   ├── 02_sample_data.sql       Fictional sample data
+│   ├── 03_basic_queries.sql     Basic reports
+│   ├── 04_advanced_queries.sql  Joins, CTEs, aggregation
+│   ├── 05_transactions.sql      COMMIT, ROLLBACK, SAVEPOINT
+│   ├── 06_indexes.sql           Indexes and EXPLAIN ANALYZE
+│   ├── 07_status_triggers.sql   Upgrade script (not for fresh installs)
+│   ├── 08_computer_retirement.sql  Upgrade script (not for fresh installs)
+│   ├── 09_sql_injection_demo.sql   Runs only in it_helpdesk_injection
+│   ├── 10_data_operations.sql   DELETE with ON DELETE RESTRICT
+│   ├── 11_import_export.sql     CSV import and export
+│   ├── 12_demo_app_role.sql     Limited role for the demo app
+│   └── 13_performance_data.sql  100,000 test tickets; runs only in it_helpdesk_perf
+├── tests/
+│   └── validation.sql           16 integrity tests and 2 consistency checks
+├── evidence/                    Screenshots and outputs for each stage
+├── exports/                     CSV files produced by 11_import_export.sql
+└── demo-app/                    Local Flask demo (not a production system)
 ```
 
-Scripts 07 and 08 are standalone installation scripts for upgrading an existing database. Their trigger definitions are also included in the main schema script.
+Scripts 07 and 08 upgrade an older database. Their definitions are already
+in `01_schema.sql`, so do not run them on a fresh installation.
 
 ## 6. Installation and Setup
 
@@ -254,22 +266,36 @@ See `sql/05_transactions.sql`.
 
 ## 9. Indexing and Performance
 
-The database uses primary-key and unique indexes as well as indexes on commonly queried ticket fields.
+`sql/06_indexes.sql` adds indexes on commonly filtered `tickets` columns and
+compares query plans with `EXPLAIN (ANALYZE, BUFFERS)`.
 
-The project examines indexing for technician assignments, ticket statuses, creation timestamps, and computer references.
+The main test uses a separate database, `it_helpdesk_perf`, which contains the
+30 sample tickets plus 100,000 synthetic tickets from
+`sql/13_performance_data.sql`. Only every 50th synthetic ticket is assigned, so
+one technician's tickets are a small part of the table.
 
-Query execution plans are inspected using:
+Query:
 
 ```sql
-EXPLAIN (ANALYZE, BUFFERS)
-SELECT *
-FROM tickets
-WHERE assigned_technician_id = 2;
+SELECT * FROM tickets WHERE assigned_technician_id = 2;
 ```
 
-Performance findings must be interpreted carefully because the sample dataset is small. PostgreSQL may prefer sequential scans when they are less expensive than index scans.
+| | Before index | After `idx_tickets_technician` |
+|---|---|---|
+| Plan | Seq Scan | Bitmap Index Scan + Bitmap Heap Scan |
+| Rows returned | 507 of 100,030 | 507 of 100,030 |
+| Rows read and discarded | 99,523 | 0 |
+| Buffers (8 kB pages) | 1,641 | 503 |
+| Execution time | 12.47 ms | 1.65 ms |
 
-See `sql/06_indexes.sql`.
+In the 30-ticket it_helpdesk database the index gives no measurable benefit: all 30 rows fit on one table page, so PostgreSQL usually chooses a Seq Scan, because reading that one page is cheaper than reading the index first and then the table. The index is there for when the table grows.
+
+Limitations: one run on one laptop, synthetic data, data already in memory.
+Only the technician index was measured. Indexes also make inserts and updates
+slightly slower.
+
+Full method and results: [docs/indexing.md](docs/indexing.md).
+Raw output: [evidence/indexing_perf_output.txt](evidence/indexing_perf_output.txt).
 
 ## 10. Data Validation
 
