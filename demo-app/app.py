@@ -1,13 +1,74 @@
+import os
+
 import psycopg
-from flask import Flask, redirect, render_template, request, url_for
+from flask import Flask, redirect, render_template, request, session, url_for
 
 from db import change_status, create_ticket, get_connection
 
 app = Flask(__name__)
+# NEW: signs the session cookie so the browser cannot change it.
+# A new random key at each start means everyone chooses a user again
+# after a restart. That is acceptable for a local demo.
+app.secret_key = os.urandom(32)
+
+
+# NEW: demo user switcher (not authentication)
+@app.route("/choose", methods=["GET", "POST"])
+def choose_user():
+    if request.method == "POST":
+        role = request.form.get("role")
+        user_id = int(request.form["user_id"])
+        row = None
+        with get_connection() as conn:
+            if role == "requester":
+                row = conn.execute(
+                    "SELECT first_name || ' ' || last_name FROM requesters "
+                    "WHERE requester_id = %s",
+                    (user_id,),
+                ).fetchone()
+            elif role == "technician":
+                row = conn.execute(
+                    "SELECT first_name || ' ' || last_name FROM technicians "
+                    "WHERE technician_id = %s",
+                    (user_id,),
+                ).fetchone()
+        if row is None:
+            return redirect(url_for("choose_user", message="Rejected: unknown user."))
+        session.clear()
+        session["role"] = role
+        session["user_id"] = user_id
+        session["name"] = row[0]
+        return redirect(url_for("ticket_list"))
+
+    with get_connection() as conn:
+        requesters = conn.execute(
+            "SELECT requester_id, first_name || ' ' || last_name "
+            "FROM requesters ORDER BY last_name, first_name"
+        ).fetchall()
+        technicians = conn.execute(
+            "SELECT technician_id, first_name || ' ' || last_name "
+            "FROM technicians ORDER BY last_name, first_name"
+        ).fetchall()
+    return render_template(
+        "choose.html",
+        requesters=requesters,
+        technicians=technicians,
+        message=request.args.get("message"),
+    )
+
+
+# NEW
+@app.route("/switch-user")
+def switch_user():
+    session.clear()
+    return redirect(url_for("choose_user"))
 
 
 @app.route("/")
 def ticket_list():
+    # NEW: nobody chosen yet -> go to the switcher first
+    if "role" not in session:
+        return redirect(url_for("choose_user"))
     message = request.args.get("message")
     with get_connection() as conn:
         tickets = conn.execute(

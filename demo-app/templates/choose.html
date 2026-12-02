@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1>Choose who you are</h1>
+
+  <p class="notice">
+    <strong>Demo mode.</strong> This is not authentication: anyone can choose
+    any user. In a real system, users would sign in with their university account.
+  </p>
+
+  <div class="choose-grid">
+    <fieldset>
+      <legend>Requester</legend>
+      <form method="post" action="/choose">
+        <input type="hidden" name="role" value="requester">
+        <label>Name
+          <select name="user_id">
+            {% for r in requesters %}<option value="{{ r[0] }}">{{ r[1] }}</option>{% endfor %}
+          </select>
+        </label>
+        <button type="submit">Continue as requester</button>
+      </form>
+    </fieldset>
+
+    <fieldset>
+      <legend>IT technician</legend>
+      <form method="post" action="/choose">
+        <input type="hidden" name="role" value="technician">
+        <label>Name
+          <select name="user_id">
+            {% for t in technicians %}<option value="{{ t[0] }}">{{ t[1] }}</option>{% endfor %}
+          </select>
+        </label>
+        <button type="submit">Continue as technician</button>
+      </form>
+    </fieldset>
+  </div>
+{% endblock %}

@@ -78,3 +78,20 @@ th { background: var(--blue); color: white; }
 tr:nth-child(even) td { background: #f9fafc; }
 
 .footer { color: #6b7280; font-size: 0.8rem; padding: 1.5rem 1rem; }
+/* Header: user name on the right */
+.site-header .container { display: flex; align-items: center; gap: 0.75rem; }
+.who { margin-left: auto; font-size: 0.9rem; }
+.who a { color: var(--gold); margin-left: 0.5rem; }
+
+/* Choose page */
+.notice {
+  background: #fff8e1;
+  border: 1px solid var(--gold);
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+}
+.choose-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem;
+}

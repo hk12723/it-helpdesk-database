@@ -11,6 +11,12 @@
     <div class="container">
       <span class="brand">IT Help Desk</span>
       <span class="tag">Student demo project</span>
+      {% if session.get('name') %}
+      <span class="who">
+        {{ session['name'] }} ({{ session['role'] | capitalize }})
+        <a href="/switch-user">Switch user</a>
+      </span>
+      {% endif %}
     </div>
   </header>
 
