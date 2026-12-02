@@ -12,6 +12,31 @@ app = Flask(__name__)
 app.secret_key = os.urandom(32)
 
 
+# Friendly text for database constraints a user can trigger.
+# The database still enforces every rule; the app only explains it.
+FRIENDLY_MESSAGES = {
+    "chk_ticket_title": "Please enter a title for your ticket.",
+    "chk_ticket_priority": "Priority must be Low, Medium or High.",
+    "chk_ticket_status": "Status must be Open, In Progress or Resolved.",
+    "chk_ticket_assignment": "A ticket needs a technician before it can be In Progress or Resolved.",
+    "chk_ticket_resolution": "Only a Resolved ticket can have a resolution time.",
+    "chk_resolution_time": "The resolution time cannot be earlier than the creation time.",
+    "tickets_category_id_fkey": "The chosen category does not exist.",
+    "tickets_computer_id_fkey": "The chosen computer does not exist.",
+    "tickets_assigned_technician_id_fkey": "The chosen technician does not exist.",
+}
+
+
+def database_error_message(error):
+    """Turn a PostgreSQL error into a message the user can understand."""
+    constraint = error.diag.constraint_name
+    if constraint in FRIENDLY_MESSAGES:
+        return f"Rejected: {FRIENDLY_MESSAGES[constraint]} (database rule: {constraint})"
+    # Trigger errors already have readable text from RAISE EXCEPTION.
+    reason = error.diag.message_primary or str(error)
+    return f"Rejected by the database: {reason}"
+
+
 # NEW
 def current_user_id(role):
     """Return the chosen user's id if they have this role, otherwise None."""
@@ -165,8 +190,7 @@ def change_status_route():
         change_status(ticket_id, new_status, technician_id)
         message = f"Ticket {ticket_id} is now {new_status}."
     except psycopg.Error as error:
-        reason = error.diag.message_primary or str(error)
-        message = f"Rejected by the database: {reason}"
+                message = database_error_message(error)
     return redirect(url_for("ticket_list", message=message))
 
 
@@ -188,6 +212,5 @@ def create_ticket_route():
                                title, description, location_text, priority)
         message = f"Ticket {new_id} was created with status Open."
     except psycopg.Error as error:
-        reason = error.diag.message_primary or str(error)
-        message = f"Rejected by the database: {reason}"
+        message = database_error_message(error)
     return redirect(url_for("requester_page", message=message))
