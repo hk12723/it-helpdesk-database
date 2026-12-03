@@ -22,6 +22,7 @@ FRIENDLY_MESSAGES = {
     "chk_ticket_resolution": "Only a Resolved ticket can have a resolution time.",
     "chk_resolution_time": "The resolution time cannot be earlier than the creation time.",
     "tickets_category_id_fkey": "The chosen category does not exist.",
+    "tickets_requester_id_fkey": "The chosen requester does not exist.",
     "tickets_computer_id_fkey": "The chosen computer does not exist.",
     "tickets_assigned_technician_id_fkey": "The chosen technician does not exist.",
 }
@@ -224,13 +225,49 @@ def change_status_route():
     return redirect(url_for("technician_page", view=view, message=message))
 
 
-# Requester id comes from the session, not from the form
+# Technician page: create a ticket on behalf of a requester
+@app.route("/technician/new-ticket")
+def technician_new_ticket():
+    if current_user_id("technician") is None:
+        return redirect(url_for("home"))
+    with get_connection() as conn:
+        requesters = conn.execute(
+            "SELECT requester_id, first_name || ' ' || last_name "
+            "FROM requesters ORDER BY last_name, first_name"
+        ).fetchall()
+        categories = conn.execute(
+            "SELECT category_id, category_name FROM categories ORDER BY category_name"
+        ).fetchall()
+        computers = conn.execute(
+            """
+            SELECT computer_id,
+                   computer_code || CASE WHEN retired_at IS NOT NULL
+                                         THEN ' (retired)' ELSE '' END
+            FROM computers
+            ORDER BY computer_code
+            """
+        ).fetchall()
+    return render_template(
+        "new_ticket.html",
+        requesters=requesters,
+        categories=categories,
+        computers=computers,
+        message=request.args.get("message"),
+    )
+
+
+# Requesters create tickets for themselves (id from the session).
+# Technicians create a ticket on behalf of a requester (id from the form;
+# the foreign key rejects an unknown requester).
 @app.route("/create-ticket", methods=["POST"])
 def create_ticket_route():
-    requester_id = current_user_id("requester")
-    if requester_id is None:
-        return redirect(url_for("home",
-                                message="Rejected: only requesters can create tickets."))
+    role = session.get("role")
+    if role == "requester":
+        requester_id = session["user_id"]
+    elif role == "technician":
+        requester_id = int(request.form["requester_id"])
+    else:
+        return redirect(url_for("home", message="Rejected: choose a user first."))
     category_id = int(request.form["category_id"])
     computer_id = int(request.form["computer_id"]) if request.form["computer_id"] else None
     title = request.form["title"]
@@ -241,6 +278,14 @@ def create_ticket_route():
         new_id = create_ticket(requester_id, category_id, computer_id,
                                title, description, location_text, priority)
         message = f"Ticket {new_id} was created with status Open."
+        failed = False
     except psycopg.Error as error:
         message = database_error_message(error)
+        failed = True
+    if role == "technician":
+        # Success: show the new ticket in the Unassigned list.
+        # Failure: stay on the form so the technician can fix it.
+        if failed:
+            return redirect(url_for("technician_new_ticket", message=message))
+        return redirect(url_for("technician_page", view="unassigned", message=message))
     return redirect(url_for("requester_page", message=message))

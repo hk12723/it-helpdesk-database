@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1>New ticket for a requester</h1>
+
+  <p class="notice">
+    Use this when a requester reports a problem by phone or in person.
+    The ticket belongs to the requester and starts as <strong>Open</strong>
+    and unassigned.
+  </p>
+
+  <fieldset>
+    <legend>Ticket details</legend>
+    {% include "_ticket_form.html" %}
+  </fieldset>
+{% endblock %}

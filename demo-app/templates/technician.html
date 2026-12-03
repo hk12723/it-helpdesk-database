@@ -4,7 +4,7 @@
 
 {% block content %}
   <h1>Tickets</h1>
-
+  <p><a class="button-link" href="/technician/new-ticket">+ New ticket for a requester</a></p>
   <nav class="tabs">
     {% for key, item in views.items() %}
     <a href="/technician?view={{ key }}" class="{{ 'active' if key == view }}">{{ item[0] }}</a>

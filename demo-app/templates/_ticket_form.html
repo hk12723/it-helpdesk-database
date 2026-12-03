@@ -1,0 +1,43 @@
+{# Shared "new ticket" form.
+   If "requesters" is given (technician page), the user chooses who the
+   ticket is for. On the requester page it is not given, so the ticket
+   belongs to the chosen requester from the session. #}
+<form method="post" action="/create-ticket" class="form-grid">
+  {% if requesters %}
+  <label class="wide">Requester (who has the problem)
+    <select name="requester_id">
+      {% for r in requesters %}<option value="{{ r[0] }}">{{ r[1] }}</option>{% endfor %}
+    </select>
+  </label>
+  {% endif %}
+  <label>Title
+    <input name="title" placeholder="Short summary, e.g. Printer offline">
+  </label>
+  <label>Category
+    <select name="category_id">
+      {% for c in categories %}<option value="{{ c[0] }}">{{ c[1] }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Priority
+    <select name="priority">
+      <option>Low</option>
+      <option selected>Medium</option>
+      <option>High</option>
+    </select>
+  </label>
+  <label>Computer (optional)
+    <select name="computer_id">
+      <option value="">none</option>
+      {% for c in computers %}<option value="{{ c[0] }}">{{ c[1] }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Location
+    <input name="location_text" placeholder="e.g. Room 423">
+  </label>
+  <label class="wide">Description
+    <textarea name="description" rows="3" required></textarea>
+  </label>
+  <div class="wide">
+    <button type="submit">Create ticket</button>
+  </div>
+</form>
