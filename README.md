@@ -4,7 +4,7 @@
 
 **Author:** Khushvaqtsho Hukumatshoev (student ID 12723)\
 **Email:** hk12723@auca.kg\
-**Course:** Database, COM-341, Fall 2026\
+**Course:** Database, COM-213, Fall 2026\
 **Database:** PostgreSQL 18\
 **Tools:** PostgreSQL, pgAdmin 4, SQL, Git, GitHub, Python (Flask) for the demo app
 
