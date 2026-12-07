@@ -1,40 +1,54 @@
 {% extends "base.html" %}
 
-{% set next_status = {'Open': 'In Progress', 'In Progress': 'Resolved'} %}
-
 {% block content %}
-  <h1>Tickets</h1>
-  <p><a class="button-link" href="/technician/new-ticket">+ New ticket for a requester</a></p>
-  <nav class="tabs">
-    {% for key, item in views.items() %}
-    <a href="/technician?view={{ key }}" class="{{ 'active' if key == view }}">{{ item[0] }}</a>
-    {% endfor %}
-  </nav>
+  {# A small form with one button that sends a fixed new status. #}
+  {% macro status_button(ticket_id, new_status, label) %}
+  <form method="post" action="/change-status" class="row-form">
+    <input type="hidden" name="ticket_id" value="{{ ticket_id }}">
+    <input type="hidden" name="new_status" value="{{ new_status }}">
+    <input type="hidden" name="view" value="{{ view }}">
+    <button type="submit">{{ label }}</button>
+  </form>
+  {% endmacro %}
+
+  <h1>{{ views[view][0] }}</h1>
 
   {% if tickets %}
   <table>
     <tr>
       <th>ID</th><th>Title</th><th>Requester</th><th>Category</th>
-      <th>Priority</th><th>Status</th><th>Technician</th><th>Created</th><th>Change status</th>
+      <th>Priority</th><th>Status</th><th>Technician</th><th>Created</th><th>Action</th>
     </tr>
     {% for t in tickets %}
+    {% set mine = t[8] == session['user_id'] %}
     <tr>
       <td>{{ t[0] }}</td><td>{{ t[1] }}</td><td>{{ t[2] }}</td><td>{{ t[3] }}</td>
-      <td>{{ t[4] }}</td><td>{{ t[5] }}</td><td>{{ t[6] }}</td><td>{{ t[7] }}</td>
+      <td>{{ t[4] }}</td>
+      <td><span class="status status-{{ t[5] | lower | replace(' ', '-') }}">{{ t[5] }}</span></td>
+      <td>{{ t[6] }}</td><td>{{ t[7] }}</td>
       <td>
-        {% if t[5] != 'Resolved' %}
-        <form method="post" action="/change-status" class="row-form">
-          <input type="hidden" name="ticket_id" value="{{ t[0] }}">
-          <input type="hidden" name="view" value="{{ view }}">
-          <select name="new_status">
-            {% for s in ['Open', 'In Progress', 'Resolved'] if s != t[5] %}
-            <option {{ 'selected' if s == next_status[t[5]] }}>{{ s }}</option>
-            {% endfor %}
-          </select>
-          <button type="submit">Save</button>
-        </form>
+        {% if t[5] == 'Resolved' %}
+          <span class="muted">Closed</span>
+        {% elif t[8] is none %}
+          {{ status_button(t[0], 'In Progress', 'Take ticket') }}
+        {% elif not mine %}
+          <span class="muted">Assigned to {{ t[6] }}</span>
+        {% elif t[5] == 'Open' %}
+          {{ status_button(t[0], 'In Progress', 'Start work') }}
         {% else %}
-        Closed
+          {# In Progress and mine. "Open" is offered on purpose, so the
+             database trigger can be shown rejecting a backwards change. #}
+          <form method="post" action="/change-status" class="row-form">
+            <input type="hidden" name="ticket_id" value="{{ t[0] }}">
+            <input type="hidden" name="view" value="{{ view }}">
+            <label>Change to
+              <select name="new_status">
+                <option selected>Resolved</option>
+                <option>Open</option>
+              </select>
+            </label>
+            <button type="submit">Save</button>
+          </form>
         {% endif %}
       </td>
     </tr>

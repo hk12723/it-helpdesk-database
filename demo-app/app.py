@@ -174,7 +174,8 @@ def technician_page():
                    r.first_name || ' ' || r.last_name,
                    c.category_name, t.priority, t.status,
                    COALESCE(te.first_name || ' ' || te.last_name, 'Unassigned'),
-                   to_char(t.created_at, 'YYYY-MM-DD')
+                   to_char(t.created_at, 'YYYY-MM-DD'),
+                   t.assigned_technician_id
             FROM tickets AS t
             JOIN requesters AS r ON r.requester_id = t.requester_id
             JOIN categories AS c ON c.category_id = t.category_id
@@ -212,11 +213,28 @@ def change_status_route():
     # without a history row, so refuse it.
     with get_connection() as conn:
         row = conn.execute(
-            "SELECT status FROM tickets WHERE ticket_id = %s", (ticket_id,)
+            """
+            SELECT t.status, t.assigned_technician_id,
+                   te.first_name || ' ' || te.last_name
+            FROM tickets AS t
+            LEFT JOIN technicians AS te ON te.technician_id = t.assigned_technician_id
+            WHERE t.ticket_id = %s
+            """,
+            (ticket_id,),
         ).fetchone()
-    if row is not None and row[0] == new_status:
-        message = f"Rejected: ticket {ticket_id} is already {new_status}. Nothing was changed."
-        return redirect(url_for("technician_page", view=view, message=message))
+    if row is not None:
+        status, assigned_id, assigned_name = row
+        # A "change" to the same status would only reassign the ticket
+        # without a history row, so refuse it.
+        if status == new_status:
+            message = f"Rejected: ticket {ticket_id} is already {new_status}. Nothing was changed."
+            return redirect(url_for("technician_page", view=view, message=message))
+        # Only the assigned technician may change a ticket; otherwise the
+        # update would silently take it away from them.
+        if assigned_id is not None and assigned_id != technician_id:
+            message = (f"Rejected: ticket {ticket_id} is assigned to {assigned_name}. "
+                       "Only that technician can change it.")
+            return redirect(url_for("technician_page", view=view, message=message))
     try:
         change_status(ticket_id, new_status, technician_id)
         message = f"Ticket {ticket_id} is now {new_status}."

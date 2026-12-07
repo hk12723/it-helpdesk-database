@@ -14,7 +14,8 @@
     <input name="title" placeholder="Short summary, e.g. Printer offline">
   </label>
   <label>Category
-    <select name="category_id">
+    <select name="category_id" required>
+      <option value="" disabled selected>Choose a category...</option>
       {% for c in categories %}<option value="{{ c[0] }}">{{ c[1] }}</option>{% endfor %}
     </select>
   </label>
