@@ -14,6 +14,44 @@ def get_connection():
     )
 
 
+def check_login(email, password):
+    """Check an email and password. Return (role, user_id, name) or None.
+
+    The password is checked inside PostgreSQL: crypt() hashes the typed
+    password with the salt stored in the hash, and the result must equal
+    the stored hash. Python never sees a plain-text password from the
+    database, because the database has none.
+    """
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT 'technician', t.technician_id,
+                   t.first_name || ' ' || t.last_name,
+                   a.password_hash = crypt(%(password)s, a.password_hash)
+            FROM app_accounts AS a
+            JOIN technicians AS t ON t.technician_id = a.technician_id
+            WHERE lower(t.email) = %(email)s
+            UNION ALL
+            SELECT 'requester', r.requester_id,
+                   r.first_name || ' ' || r.last_name,
+                   a.password_hash = crypt(%(password)s, a.password_hash)
+            FROM app_accounts AS a
+            JOIN requesters AS r ON r.requester_id = a.requester_id
+            WHERE lower(r.email) = %(email)s
+            """,
+            {"email": email, "password": password},
+        ).fetchall()
+        if not rows:
+            # Unknown email: still make one bcrypt hash, so the answer takes
+            # about as long as for a wrong password. Otherwise the response
+            # time would tell an attacker which emails have accounts.
+            conn.execute("SELECT crypt(%s, gen_salt('bf', 10))", (password,))
+    for role, user_id, name, password_ok in rows:
+        if password_ok:
+            return role, user_id, name
+    return None
+
+
 def change_status(ticket_id, new_status, technician_id):
     """Change a ticket status in ONE statement and report whether it worked.
 

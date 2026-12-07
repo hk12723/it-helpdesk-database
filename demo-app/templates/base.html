@@ -14,7 +14,7 @@
   {%- elif name == 'user' %}<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>
   {%- elif name == 'inbox' %}<path d="M3 13h5l2 3h4l2-3h5"/><path d="M5 5h14l2 8v6H3v-6z"/>
   {%- elif name == 'plus' %}<path d="M12 5v14M5 12h14"/>
-  {%- elif name == 'switch' %}<path d="M7 7h13l-3-3M17 17H4l3 3"/>
+  {%- elif name == 'logout' %}<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/>
   {%- elif name == 'help' %}<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>
   {%- endif %}
 </svg>
@@ -41,7 +41,9 @@
       {% endif %}
     </nav>
     {% if nav_role %}
-    <a class="switch" href="/switch-user">{{ icon('switch') }} Switch user</a>
+    <form class="logout" method="post" action="{{ url_for('logout') }}">
+      <button type="submit">{{ icon('logout') }} Log out</button>
+    </form>
     {% endif %}
   </aside>
 

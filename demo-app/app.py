@@ -3,13 +3,16 @@ import os
 import psycopg
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 
-from db import change_status, create_ticket, get_connection
+from db import change_status, check_login, create_ticket, get_connection
 
 app = Flask(__name__)
 # Signs the session cookie so the browser cannot change it.
-# A new random key at each start means everyone chooses a user again
+# A new random key at each start means everyone must log in again
 # after a restart. That is acceptable for a local demo.
 app.secret_key = os.urandom(32)
+# The browser does not send the session cookie with forms that other
+# websites submit (a partial protection against CSRF; there are no CSRF tokens).
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 # Longest description or comment the app accepts. It keeps the database
 # free of huge junk texts. The forms use the same limit (maxlength).
@@ -90,65 +93,52 @@ def load_form_choices(conn):
 
 @app.route("/")
 def home():
-    """Send each user to their own page."""
+    """Send each user to their own page, or to the login page."""
     role = session.get("role")
     if role == "requester":
         return redirect(url_for("requester_page"))
     if role == "technician":
         return redirect(url_for("technician_page"))
-    return redirect(url_for("choose_user"))
+    return redirect(url_for("login"))
 
 
-# Demo user switcher (not authentication)
-@app.route("/choose", methods=["GET", "POST"])
-def choose_user():
+# Longest email and password the login form accepts.
+MAX_EMAIL = 255
+MAX_PASSWORD = 100
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
     if request.method == "POST":
-        role = request.form.get("role")
-        # type=int gives None instead of crashing when the value is not a number.
-        user_id = request.form.get("user_id", type=int)
-        row = None
-        with get_connection() as conn:
-            if role == "requester":
-                row = conn.execute(
-                    "SELECT first_name || ' ' || last_name FROM requesters "
-                    "WHERE requester_id = %s",
-                    (user_id,),
-                ).fetchone()
-            elif role == "technician":
-                row = conn.execute(
-                    "SELECT first_name || ' ' || last_name FROM technicians "
-                    "WHERE technician_id = %s",
-                    (user_id,),
-                ).fetchone()
-        if row is None:
-            flash("Rejected: unknown user.")
-            return redirect(url_for("choose_user"))
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        user = None
+        if email and password and len(email) <= MAX_EMAIL and len(password) <= MAX_PASSWORD:
+            user = check_login(email, password)
+        if user is None:
+            # One message for every failure, so the page does not tell
+            # whether the email exists.
+            flash("Rejected: wrong email or password.")
+            return render_template("login.html", email=email,
+                                   max_email=MAX_EMAIL, max_password=MAX_PASSWORD), 401
+        # Start a fresh session: nothing from before the login is kept.
         session.clear()
-        session["role"] = role
-        session["user_id"] = user_id
-        session["name"] = row[0]
+        session["role"], session["user_id"], session["name"] = user
         return redirect(url_for("home"))
 
-    with get_connection() as conn:
-        requesters = conn.execute(
-            "SELECT requester_id, first_name || ' ' || last_name "
-            "FROM requesters ORDER BY last_name, first_name"
-        ).fetchall()
-        technicians = conn.execute(
-            "SELECT technician_id, first_name || ' ' || last_name "
-            "FROM technicians ORDER BY last_name, first_name"
-        ).fetchall()
-    return render_template(
-        "choose.html",
-        requesters=requesters,
-        technicians=technicians,
-    )
+    if session.get("role"):
+        return redirect(url_for("home"))
+    return render_template("login.html", email="",
+                           max_email=MAX_EMAIL, max_password=MAX_PASSWORD)
 
 
-@app.route("/switch-user")
-def switch_user():
+# POST, not a link: logging out changes state, and other websites
+# cannot send this form with our cookie (SameSite=Lax, see above).
+@app.route("/logout", methods=["POST"])
+def logout():
     session.clear()
-    return redirect(url_for("choose_user"))
+    flash("You have logged out.")
+    return redirect(url_for("login"))
 
 
 def render_requester_page(requester_id, form_data=None, status=200):
@@ -421,7 +411,7 @@ def create_ticket_route():
     elif role == "technician":
         requester_id = request.form.get("requester_id", type=int)
     else:
-        flash("Rejected: choose a user first.")
+        flash("Rejected: please log in first.")
         return redirect(url_for("home"))
     # type=int gives None instead of crashing when a value is missing or not a number.
     category_id = request.form.get("category_id", type=int)

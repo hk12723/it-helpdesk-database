@@ -34,7 +34,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  /* Stay in place while the page scrolls, so "Switch user" is always visible */
+  /* Stay in place while the page scrolls, so "Log out" is always visible */
   position: sticky;
   top: 0;
   height: 100vh;
@@ -61,7 +61,22 @@ body {
 }
 .sidebar a:hover { background: var(--bg); }
 .sidebar a.active { background: var(--primary-soft); color: var(--primary-dark); font-weight: 600; }
-.sidebar .switch { margin-top: auto; color: var(--muted); }
+/* "Log out" is a small form (POST), styled to look like the sidebar links */
+.sidebar .logout { margin-top: auto; }
+.sidebar .logout button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+}
+.sidebar .logout button:hover { background: var(--bg); color: var(--text); }
 
 .icon {
   width: 20px;
@@ -172,12 +187,9 @@ button:hover { background: var(--primary-dark); }
 .form-grid label { display: flex; flex-direction: column; gap: 0.25rem; }
 .form-grid .wide { grid-column: 1 / -1; }
 
-.choose-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 1rem;
-  margin-top: 1rem;
-}
+/* Login page: one narrow card */
+.login-box { max-width: 420px; }
+.login-box input { width: 100%; }
 
 /* ---------- Tables ---------- */
 table {
@@ -235,7 +247,7 @@ tr:hover td { background: #fafbff; }
     position: static;
     height: auto;
   }
-  .sidebar .switch { margin-top: 0; }
+  .sidebar .logout { margin-top: 0; }
 }
 /* Status labels */
 .status {

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Log in - IT Help Desk Demo{% endblock %}
+
+{% block content %}
+  <div class="login-box">
+    <h1>Log in</h1>
+
+    <fieldset>
+      <form method="post" action="{{ url_for('login') }}">
+        <label>Email
+          <input type="email" name="email" value="{{ email }}"
+                 maxlength="{{ max_email }}" autocomplete="username" required autofocus>
+        </label>
+        <label>Password
+          <input type="password" name="password"
+                 maxlength="{{ max_password }}" autocomplete="current-password" required>
+        </label>
+        <button type="submit">Log in</button>
+      </form>
+    </fieldset>
+
+    <p class="notice">
+      <strong>Demo accounts.</strong> Requesters and technicians log in with their
+      email and a demo password from <code>sql/14_demo_accounts.sql</code>.
+      A real university system would use the university account (single sign-on)
+      instead of its own passwords.
+    </p>
+  </div>
+{% endblock %}
