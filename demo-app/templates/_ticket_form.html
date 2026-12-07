@@ -1,42 +1,45 @@
 {# Shared "new ticket" form.
    If "requesters" is given (technician page), the user chooses who the
    ticket is for. On the requester page it is not given, so the ticket
-   belongs to the chosen requester from the session. #}
+   belongs to the chosen requester from the session.
+   "form_data" holds what the user typed before an error, so nothing is lost. #}
+{% set f = form_data or {} %}
 <form method="post" action="/create-ticket" class="form-grid">
   {% if requesters %}
   <label class="wide">Requester (who has the problem)
     <select name="requester_id">
-      {% for r in requesters %}<option value="{{ r[0] }}">{{ r[1] }}</option>{% endfor %}
+      {% for r in requesters %}<option value="{{ r[0] }}" {{ 'selected' if f.get('requester_id') == r[0] | string }}>{{ r[1] }}</option>{% endfor %}
     </select>
   </label>
   {% endif %}
   <label>Title
-    <input name="title" placeholder="Short summary, e.g. Printer offline">
+    <input name="title" maxlength="200" value="{{ f.get('title', '') }}"
+           placeholder="Short summary, e.g. Printer offline">
   </label>
   <label>Category
     <select name="category_id" required>
-      <option value="" disabled selected>Choose a category...</option>
-      {% for c in categories %}<option value="{{ c[0] }}">{{ c[1] }}</option>{% endfor %}
+      <option value="" disabled {{ 'selected' if not f.get('category_id') }}>Choose a category...</option>
+      {% for c in categories %}<option value="{{ c[0] }}" {{ 'selected' if f.get('category_id') == c[0] | string }}>{{ c[1] }}</option>{% endfor %}
     </select>
   </label>
   <label>Priority
     <select name="priority">
-      <option>Low</option>
-      <option selected>Medium</option>
-      <option>High</option>
+      {% for p in ['Low', 'Medium', 'High'] %}
+      <option {{ 'selected' if f.get('priority', 'Medium') == p }}>{{ p }}</option>
+      {% endfor %}
     </select>
   </label>
   <label>Computer (optional)
     <select name="computer_id">
       <option value="">none</option>
-      {% for c in computers %}<option value="{{ c[0] }}">{{ c[1] }}</option>{% endfor %}
+      {% for c in computers %}<option value="{{ c[0] }}" {{ 'selected' if f.get('computer_id') == c[0] | string }}>{{ c[1] }}</option>{% endfor %}
     </select>
   </label>
   <label>Location
-    <input name="location_text" placeholder="e.g. Room 423">
+    <input name="location_text" value="{{ f.get('location_text', '') }}" placeholder="e.g. Room 423">
   </label>
   <label class="wide">Description
-    <textarea name="description" rows="3" required></textarea>
+    <textarea name="description" rows="3" required>{{ f.get('description', '') }}</textarea>
   </label>
   <div class="wide">
     <button type="submit">Create ticket</button>

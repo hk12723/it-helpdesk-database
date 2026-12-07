@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}Ticket {{ t[0] }} - IT Help Desk Demo{% endblock %}
+
+{% block content %}
+  <p><a class="back" href="{{ url_for('home') }}">&larr; Back to tickets</a></p>
+
+  <h1>Ticket {{ t[0] }}: {{ t[1] }}</h1>
+
+  <div class="card">
+    <dl class="details">
+      <dt>Status</dt>
+      <dd><span class="status status-{{ t[3] | lower | replace(' ', '-') }}">{{ t[3] }}</span></dd>
+      <dt>Priority</dt><dd>{{ t[4] }}</dd>
+      <dt>Category</dt><dd>{{ t[5] }}</dd>
+      <dt>Requester</dt><dd>{{ t[6] }}</dd>
+      <dt>Technician</dt><dd>{{ t[7] }}</dd>
+      <dt>Location</dt><dd>{{ t[8] }}</dd>
+      <dt>Computer</dt><dd>{{ t[9] }}</dd>
+      <dt>Created</dt><dd>{{ t[10] }}</dd>
+      <dt>Resolved</dt><dd>{{ t[11] }}</dd>
+    </dl>
+    <h2>Description</h2>
+    <p class="text-block">{{ t[2] }}</p>
+  </div>
+
+  <h2>Status history</h2>
+  <table>
+    <tr><th>When</th><th>From</th><th>To</th><th>Changed by</th></tr>
+    {% for h in history %}
+    <tr>
+      <td class="nowrap">{{ h[0] }}</td><td>{{ h[1] }}</td><td>{{ h[2] }}</td><td>{{ h[3] }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <h2>Comments</h2>
+  {% for c in comments %}
+  <div class="card comment">
+    <div class="comment-head"><strong>{{ c[1] }}</strong> <span class="muted">{{ c[0] }}</span></div>
+    <p class="text-block">{{ c[2] }}</p>
+  </div>
+  {% else %}
+  <p class="muted">No comments yet.</p>
+  {% endfor %}
+
+  {% if session.get('role') == 'technician' %}
+  <fieldset>
+    <legend>Add a comment</legend>
+    <form method="post" action="{{ url_for('add_comment', ticket_id=t[0]) }}" class="comment-form">
+      <textarea name="comment_text" rows="3" required
+                placeholder="What did you check or change?"></textarea>
+      <button type="submit">Add comment</button>
+    </form>
+  </fieldset>
+  {% endif %}
+{% endblock %}

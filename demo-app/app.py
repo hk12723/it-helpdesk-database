@@ -25,6 +25,8 @@ FRIENDLY_MESSAGES = {
     "tickets_requester_id_fkey": "The chosen requester does not exist.",
     "tickets_computer_id_fkey": "The chosen computer does not exist.",
     "tickets_assigned_technician_id_fkey": "The chosen technician does not exist.",
+    "chk_comment_text": "Please write a comment before saving it.",
+    "comments_ticket_id_fkey": "The ticket does not exist.",
 }
 
 # Technician page filters. The browser sends only the key; the SQL
@@ -69,7 +71,8 @@ def home():
 def choose_user():
     if request.method == "POST":
         role = request.form.get("role")
-        user_id = int(request.form["user_id"])
+        # type=int gives None instead of crashing when the value is not a number.
+        user_id = request.form.get("user_id", type=int)
         row = None
         with get_connection() as conn:
             if role == "requester":
@@ -152,6 +155,7 @@ def requester_page():
         my_tickets=my_tickets,
         categories=categories,
         computers=computers,
+        form_data=session.pop("form_data", None),
     )
 
 
@@ -204,8 +208,11 @@ def change_status_route():
     view = request.form.get("view", "all")
     if view not in TECHNICIAN_VIEWS:
         view = "all"
-    ticket_id = int(request.form["ticket_id"])
-    new_status = request.form["new_status"]
+    ticket_id = request.form.get("ticket_id", type=int)
+    new_status = request.form.get("new_status", "")
+    if ticket_id is None:
+        flash("Rejected: invalid ticket number.")
+        return redirect(url_for("technician_page", view=view))
     # This first look is only to give a clear message. The real protection
     # is the WHERE clause inside change_status(), which runs at the moment
     # of the update.
@@ -247,6 +254,88 @@ def change_status_route():
     return redirect(url_for("technician_page", view=view))
 
 
+# Ticket details: description, location, computer, history and comments.
+# Technicians may open any ticket; requesters only their own.
+@app.route("/ticket/<int:ticket_id>")
+def ticket_detail(ticket_id):
+    role = session.get("role")
+    if role is None:
+        return redirect(url_for("home"))
+    with get_connection() as conn:
+        ticket = conn.execute(
+            """
+            SELECT t.ticket_id, t.title, t.description, t.status, t.priority,
+                   c.category_name,
+                   r.first_name || ' ' || r.last_name,
+                   COALESCE(te.first_name || ' ' || te.last_name, 'Not assigned yet'),
+                   COALESCE(t.location_text, '-'),
+                   COALESCE(co.computer_code, '-'),
+                   to_char(t.created_at, 'YYYY-MM-DD HH24:MI'),
+                   COALESCE(to_char(t.resolved_at, 'YYYY-MM-DD HH24:MI'), '-'),
+                   t.requester_id
+            FROM tickets AS t
+            JOIN categories AS c ON c.category_id = t.category_id
+            JOIN requesters AS r ON r.requester_id = t.requester_id
+            LEFT JOIN technicians AS te ON te.technician_id = t.assigned_technician_id
+            LEFT JOIN computers AS co ON co.computer_id = t.computer_id
+            WHERE t.ticket_id = %s
+            """,
+            (ticket_id,),
+        ).fetchone()
+        # A requester gets the same answer for "not yours" and "does not
+        # exist", so ticket numbers cannot be used to find other people's tickets.
+        if ticket is None or (role == "requester" and ticket[12] != session["user_id"]):
+            flash("Rejected: ticket not found.")
+            return redirect(url_for("home"))
+        history = conn.execute(
+            """
+            SELECT to_char(h.changed_at, 'YYYY-MM-DD HH24:MI'),
+                   COALESCE(h.old_status, '(created)'),
+                   h.new_status,
+                   COALESCE(te.first_name || ' ' || te.last_name, '-')
+            FROM ticket_status_history AS h
+            LEFT JOIN technicians AS te ON te.technician_id = h.changed_by
+            WHERE h.ticket_id = %s
+            ORDER BY h.changed_at, h.history_id
+            """,
+            (ticket_id,),
+        ).fetchall()
+        comments = conn.execute(
+            """
+            SELECT to_char(cm.created_at, 'YYYY-MM-DD HH24:MI'),
+                   te.first_name || ' ' || te.last_name,
+                   cm.comment_text
+            FROM comments AS cm
+            JOIN technicians AS te ON te.technician_id = cm.technician_id
+            WHERE cm.ticket_id = %s
+            ORDER BY cm.created_at, cm.comment_id
+            """,
+            (ticket_id,),
+        ).fetchall()
+    return render_template("ticket.html", t=ticket, history=history, comments=comments)
+
+
+# Any technician may comment on any ticket (business rule 17).
+@app.route("/ticket/<int:ticket_id>/comment", methods=["POST"])
+def add_comment(ticket_id):
+    technician_id = current_user_id("technician")
+    if technician_id is None:
+        flash("Rejected: only technicians can add comments.")
+        return redirect(url_for("home"))
+    comment_text = request.form.get("comment_text", "")
+    try:
+        with get_connection() as conn:
+            conn.execute(
+                "INSERT INTO comments (ticket_id, technician_id, comment_text) "
+                "VALUES (%s, %s, %s)",
+                (ticket_id, technician_id, comment_text),
+            )
+        flash("Comment added.")
+    except psycopg.Error as error:
+        flash(database_error_message(error))
+    return redirect(url_for("ticket_detail", ticket_id=ticket_id))
+
+
 # Technician page: create a ticket on behalf of a requester
 @app.route("/technician/new-ticket")
 def technician_new_ticket():
@@ -274,6 +363,7 @@ def technician_new_ticket():
         requesters=requesters,
         categories=categories,
         computers=computers,
+        form_data=session.pop("form_data", None),
     )
 
 
@@ -286,24 +376,37 @@ def create_ticket_route():
     if role == "requester":
         requester_id = session["user_id"]
     elif role == "technician":
-        requester_id = int(request.form["requester_id"])
+        requester_id = request.form.get("requester_id", type=int)
     else:
         flash("Rejected: choose a user first.")
         return redirect(url_for("home"))
-    category_id = int(request.form["category_id"])
-    computer_id = int(request.form["computer_id"]) if request.form["computer_id"] else None
-    title = request.form["title"]
-    description = request.form["description"]
-    location_text = request.form["location_text"] or None
-    priority = request.form["priority"]
-    try:
-        new_id = create_ticket(requester_id, category_id, computer_id,
-                               title, description, location_text, priority)
-        message = f"Ticket {new_id} was created with status Open."
-        failed = False
-    except psycopg.Error as error:
-        message = database_error_message(error)
+    # type=int gives None instead of crashing when a value is missing or not a number.
+    category_id = request.form.get("category_id", type=int)
+    computer_id = request.form.get("computer_id", type=int)   # None means "no computer"
+    title = request.form.get("title", "")
+    description = request.form.get("description", "")
+    location_text = request.form.get("location_text") or None
+    priority = request.form.get("priority", "")
+    if requester_id is None or category_id is None:
+        message = "Rejected: please choose a requester and a category."
         failed = True
+    elif not description.strip():
+        # The database only checks that a description exists (NOT NULL),
+        # not that it contains text, so the app checks for empty text.
+        message = "Rejected: please describe the problem."
+        failed = True
+    else:
+        try:
+            new_id = create_ticket(requester_id, category_id, computer_id,
+                                   title, description, location_text, priority)
+            message = f"Ticket {new_id} was created with status Open."
+            failed = False
+        except psycopg.Error as error:
+            message = database_error_message(error)
+            failed = True
+    if failed:
+        # Keep what the user typed, so the form can be filled in again.
+        session["form_data"] = request.form.to_dict()
     flash(message)
     if role == "technician":
         # Success: show the new ticket in the Unassigned list.
