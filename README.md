@@ -142,7 +142,8 @@ it-helpdesk-database/
 │   ├── 10_data_operations.sql   DELETE with ON DELETE RESTRICT
 │   ├── 11_import_export.sql     CSV import and export
 │   ├── 12_demo_app_role.sql     Limited role for the demo app
-│   └── 13_performance_data.sql  100,000 test tickets; runs only in it_helpdesk_perf
+│   ├── 13_performance_data.sql  100,000 test tickets; runs only in it_helpdesk_perf
+│   └── 14_demo_accounts.sql     Demo login accounts; runs only in it_helpdesk_demo
 ├── tests/
 │   └── validation.sql           16 integrity tests and 2 consistency checks
 ├── evidence/                    Screenshots and outputs for each stage
@@ -377,20 +378,27 @@ Explanation, results and limits: [docs/sql-injection.md](docs/sql-injection.md).
 ## 13. Local Demo Application
 
 The `demo-app/` folder contains a small Flask application that presents the
-database during the defense. It lists tickets, creates a ticket, and changes
-a ticket's status.
+database during the defense. Users log in with a demo account. Requesters
+create tickets and follow their own tickets. Technicians see all tickets,
+take and resolve them, add comments, and create tickets on behalf of a
+requester. Each ticket has a details page with its status history.
 
 - It uses a separate database, `it_helpdesk_demo`, so the main `it_helpdesk`
   database is never changed by testing.
 - It connects as the limited role `demo_app` (`sql/12_demo_app_role.sql`),
   not as `postgres`.
+- Login accounts are in a demo-only table, `app_accounts`
+  (`sql/14_demo_accounts.sql`). Passwords are stored as bcrypt hashes
+  (pgcrypto), and the password check runs in SQL. The core schema in
+  `01_schema.sql` does not change.
 - All queries with user input use parameters, so the injection shown in
   section 12 is not possible through the app.
 - Business rules are enforced by the database (constraints and triggers);
   the app only shows the result or the database error.
 
-It is a local demonstration only: no login, Flask development server.
-Setup and run instructions: [demo-app/README.md](demo-app/README.md).
+It is a local demonstration only: the demo passwords are public, there is no
+HTTPS, and it runs on the Flask development server.
+Setup, demo accounts and limitations: [demo-app/README.md](demo-app/README.md).
 
 ## 14. Current Limitations
 
@@ -400,8 +408,9 @@ It does not include:
 
 - A production web or mobile interface. The `demo-app/` folder contains only a
   small local Flask demo for presenting the database.
-- User login and authentication. Access is limited only at the database level,
-  through the `demo_app` role (see `sql/12_demo_app_role.sql`).
+- Real user authentication. The demo app has a login page, but with demo
+  accounts and public demo passwords (`sql/14_demo_accounts.sql`), not
+  university accounts. The main `it_helpdesk` database has no login accounts.
 - Email or push notifications.
 - File attachments.
 - Service-level agreement (SLA) monitoring.
@@ -416,8 +425,9 @@ The sample data is fictional and is intended for educational demonstration, not 
 
 Possible future development includes:
 
-- A web interface for submitting and managing tickets.
-- Authentication and role-based access control.
+- A production web interface for submitting and managing tickets.
+- Sign-in with university accounts (single sign-on) instead of demo passwords.
+- Row-Level Security, so the database itself limits each user to their own tickets.
 - Technician dashboards and workload visualization.
 - Automatic notifications.
 - Additional equipment maintenance reports.
