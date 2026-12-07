@@ -91,4 +91,111 @@ All emails end with `@example.com`. The full list is also in the header of
 | isabella.lewis | Yellow-Sun-92 | | |
 | lucas.walker | Grey-Wolf-38 | | |
 | amelia.hall | Green-Leaf-65 | | |
-|
+| henry.allen | Blue-Bird-14 | | |
+
+These passwords are fictional and public on purpose (this is a demo).
+Never reuse them anywhere.
+
+## Requirements
+
+- Windows with PowerShell
+- PostgreSQL 18 running on `localhost:5432` (pgcrypto is included)
+- Python 3.13
+
+## Setup (one time)
+
+Run from the project root folder. Each command asks for the `postgres`
+password.
+
+1. Create the demo database and load the schema, sample data, role and
+   demo accounts, **in this order** (`14` needs the `demo_app` role from `12`):
+
+   ```powershell
+   & "C:\Program Files\PostgreSQL\18\bin\createdb.exe" -h localhost -U postgres it_helpdesk_demo
+   & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -U postgres -d it_helpdesk_demo -f sql/01_schema.sql
+   & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -U postgres -d it_helpdesk_demo -f sql/02_sample_data.sql
+   & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -U postgres -d it_helpdesk_demo -f sql/12_demo_app_role.sql
+   & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -U postgres -d it_helpdesk_demo -f sql/14_demo_accounts.sql
+   ```
+
+   The last script ends with one row: `19 | 15 | 4 | t`
+   (19 accounts: 15 requesters and 4 technicians, all bcrypt hashes).
+
+2. Create the Python environment and install the packages:
+
+   ```powershell
+   cd demo-app
+   python -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   ```
+
+## Run
+
+From the `demo-app` folder:
+
+```powershell
+$env:DEMO_DB_PASSWORD = "<password from sql/12_demo_app_role.sql>"
+.\.venv\Scripts\python.exe -m flask --app app run
+```
+
+Open http://127.0.0.1:5000 in a browser and log in with a demo account.
+Stop the server with **Ctrl+C**.
+
+To be logged in as two users at the same time (for example a requester and
+a technician), use a normal window and a private (Incognito) window.
+
+## Starting again with clean data
+
+Testing changes the tickets in `it_helpdesk_demo`. To start again, delete the
+demo database and repeat setup step 1. **Check the name: never use
+`it_helpdesk` here**, because `dropdb` deletes a database.
+
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\dropdb.exe" -h localhost -U postgres --force it_helpdesk_demo
+```
+
+## Preparing the retired-computer demo
+
+The sample data has no retired computer. To show the trigger that rejects
+new tickets for a retired computer, retire one first (as `postgres`):
+
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -U postgres -d it_helpdesk_demo -c "UPDATE computers SET retired_at = now() WHERE computer_id = 10;"
+```
+
+Computer `110-01` then appears as *(retired)* in the ticket form. Retired
+computers stay in the list on purpose, so the database rejection can be shown.
+
+## Troubleshooting
+
+- `KeyError: 'DEMO_DB_PASSWORD'`: the variable is not set in this
+  PowerShell window. Set it again before starting the app.
+- `'.\.venv\Scripts\python.exe' is not recognized`: you are not in the
+  `demo-app` folder. Run `cd demo-app` first.
+- *Wrong email or password* for a demo account: check the password in the
+  table above (passwords are case-sensitive).
+- `relation "app_accounts" does not exist`: `sql/14_demo_accounts.sql` was not
+  run on `it_helpdesk_demo`.
+- `role "demo_app" does not exist` when running `14`: run
+  `sql/12_demo_app_role.sql` first, then `sql/14_demo_accounts.sql` again.
+- Everyone is logged out after a restart: expected. The app makes a new
+  secret key each time it starts.
+
+## Limitations
+
+- **Demo passwords are public.** They are written in `sql/14_demo_accounts.sql`
+  so the script can create the hashes. A real university system would not
+  store passwords; users would sign in with their university account
+  (single sign-on).
+- No HTTPS, no limit on login attempts (no lockout), and no password reset.
+- No CSRF tokens. `SameSite=Lax` cookies give only partial protection.
+- `demo_app` can read the password hashes. A stricter design would check
+  passwords in a `SECURITY DEFINER` function, so the app never sees them.
+- "My tickets" is filtered by the app (`WHERE requester_id = ...`), not by the
+  database. Row-Level Security would be a future improvement.
+- The database does not record who entered a ticket (a technician may create
+  one on behalf of a requester), and reassignments are not recorded.
+- `demo_app` has `UPDATE (location_text)` on `computers` only because the
+  validation trigger uses `SELECT ... FOR SHARE`. The app never changes it.
+- Development server only (Flask's built-in server). It shows its Werkzeug
+  version in the `Server` response header.
