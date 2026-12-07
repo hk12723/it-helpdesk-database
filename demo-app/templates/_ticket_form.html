@@ -7,7 +7,8 @@
 <form method="post" action="/create-ticket" class="form-grid">
   {% if requesters %}
   <label class="wide">Requester (who has the problem)
-    <select name="requester_id">
+    <select name="requester_id" required>
+      <option value="" disabled {{ 'selected' if not f.get('requester_id') }}>Choose a requester...</option>
       {% for r in requesters %}<option value="{{ r[0] }}" {{ 'selected' if f.get('requester_id') == r[0] | string }}>{{ r[1] }}</option>{% endfor %}
     </select>
   </label>
@@ -36,10 +37,11 @@
     </select>
   </label>
   <label>Location
-    <input name="location_text" value="{{ f.get('location_text', '') }}" placeholder="e.g. Room 423">
+    <input name="location_text" maxlength="150" value="{{ f.get('location_text', '') }}"
+           placeholder="e.g. Room 423">
   </label>
-  <label class="wide">Description
-    <textarea name="description" rows="3" required>{{ f.get('description', '') }}</textarea>
+  <label class="wide">Description (at most {{ max_text }} characters)
+    <textarea name="description" rows="3" required maxlength="{{ max_text }}">{{ f.get('description', '') }}</textarea>
   </label>
   <div class="wide">
     <button type="submit">Create ticket</button>

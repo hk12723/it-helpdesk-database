@@ -1,9 +1,14 @@
 {% extends "base.html" %}
+{% from "_actions.html" import status_action with context %}
 
 {% block title %}Ticket {{ t[0] }} - IT Help Desk Demo{% endblock %}
 
 {% block content %}
-  <p><a class="back" href="{{ url_for('home') }}">&larr; Back to tickets</a></p>
+  {% if session.get('role') == 'technician' %}
+  <p><a class="back" href="{{ url_for('technician_page', view=last_view) }}">&larr; Back to tickets</a></p>
+  {% else %}
+  <p><a class="back" href="{{ url_for('requester_page') }}">&larr; Back to my tickets</a></p>
+  {% endif %}
 
   <h1>Ticket {{ t[0] }}: {{ t[1] }}</h1>
 
@@ -19,6 +24,10 @@
       <dt>Computer</dt><dd>{{ t[9] }}</dd>
       <dt>Created</dt><dd>{{ t[10] }}</dd>
       <dt>Resolved</dt><dd>{{ t[11] }}</dd>
+      {% if session.get('role') == 'technician' %}
+      <dt>Action</dt>
+      <dd>{{ status_action(t[0], t[3], t[13], t[7], last_view, 'detail') }}</dd>
+      {% endif %}
     </dl>
     <h2>Description</h2>
     <p class="text-block">{{ t[2] }}</p>
@@ -48,7 +57,7 @@
   <fieldset>
     <legend>Add a comment</legend>
     <form method="post" action="{{ url_for('add_comment', ticket_id=t[0]) }}" class="comment-form">
-      <textarea name="comment_text" rows="3" required
+      <textarea name="comment_text" rows="3" required maxlength="{{ max_text }}"
                 placeholder="What did you check or change?"></textarea>
       <button type="submit">Add comment</button>
     </form>

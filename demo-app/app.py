@@ -11,6 +11,10 @@ app = Flask(__name__)
 # after a restart. That is acceptable for a local demo.
 app.secret_key = os.urandom(32)
 
+# Longest description or comment the app accepts. It keeps the database
+# free of huge junk texts. The forms use the same limit (maxlength).
+MAX_TEXT = 2000
+
 
 # Friendly text for database constraints a user can trigger.
 # The database still enforces every rule; the app only explains it.
@@ -38,6 +42,18 @@ TECHNICIAN_VIEWS = {
 }
 
 
+@app.after_request
+def add_security_headers(response):
+    """Basic browser protections for every page."""
+    # Other websites may not show this app inside a frame (clickjacking).
+    response.headers["X-Frame-Options"] = "DENY"
+    # The browser must not guess a different file type than the server says.
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    # Load styles, scripts and images only from this app.
+    response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'"
+    return response
+
+
 def database_error_message(error):
     """Turn a PostgreSQL error into a message the user can understand."""
     constraint = error.diag.constraint_name
@@ -53,6 +69,23 @@ def current_user_id(role):
     if session.get("role") == role:
         return session["user_id"]
     return None
+
+
+def load_form_choices(conn):
+    """Categories and computers for the new-ticket form."""
+    categories = conn.execute(
+        "SELECT category_id, category_name FROM categories ORDER BY category_name"
+    ).fetchall()
+    computers = conn.execute(
+        """
+        SELECT computer_id,
+               computer_code || CASE WHEN retired_at IS NOT NULL
+                                     THEN ' (retired)' ELSE '' END
+        FROM computers
+        ORDER BY computer_code
+        """
+    ).fetchall()
+    return categories, computers
 
 
 @app.route("/")
@@ -118,12 +151,8 @@ def switch_user():
     return redirect(url_for("choose_user"))
 
 
-# Requester page: only this requester's tickets
-@app.route("/requester")
-def requester_page():
-    requester_id = current_user_id("requester")
-    if requester_id is None:
-        return redirect(url_for("home"))
+def render_requester_page(requester_id, form_data=None, status=200):
+    """Show the requester page. After an error, form_data refills the form."""
     with get_connection() as conn:
         my_tickets = conn.execute(
             """
@@ -138,25 +167,25 @@ def requester_page():
             """,
             (requester_id,),
         ).fetchall()
-        categories = conn.execute(
-            "SELECT category_id, category_name FROM categories ORDER BY category_name"
-        ).fetchall()
-        computers = conn.execute(
-            """
-            SELECT computer_id,
-                   computer_code || CASE WHEN retired_at IS NOT NULL
-                                         THEN ' (retired)' ELSE '' END
-            FROM computers
-            ORDER BY computer_code
-            """
-        ).fetchall()
-    return render_template(
+        categories, computers = load_form_choices(conn)
+    page = render_template(
         "requester.html",
         my_tickets=my_tickets,
         categories=categories,
         computers=computers,
-        form_data=session.pop("form_data", None),
+        form_data=form_data,
+        max_text=MAX_TEXT,
     )
+    return page, status
+
+
+# Requester page: only this requester's tickets
+@app.route("/requester")
+def requester_page():
+    requester_id = current_user_id("requester")
+    if requester_id is None:
+        return redirect(url_for("home"))
+    return render_requester_page(requester_id)
 
 
 # Technician page: all tickets, with filters
@@ -168,6 +197,8 @@ def technician_page():
     view = request.args.get("view", "all")
     if view not in TECHNICIAN_VIEWS:
         view = "all"
+    # Remembered so "Back to tickets" on the details page returns to this tab.
+    session["last_view"] = view
     condition = TECHNICIAN_VIEWS[view][1]
     with get_connection() as conn:
         tickets = conn.execute(
@@ -213,6 +244,14 @@ def change_status_route():
     if ticket_id is None:
         flash("Rejected: invalid ticket number.")
         return redirect(url_for("technician_page", view=view))
+
+    def go_back():
+        # Return to the details page if the button was there; otherwise to
+        # the list. Only these two fixed places are possible.
+        if request.form.get("return_to") == "detail":
+            return redirect(url_for("ticket_detail", ticket_id=ticket_id))
+        return redirect(url_for("technician_page", view=view))
+
     # This first look is only to give a clear message. The real protection
     # is the WHERE clause inside change_status(), which runs at the moment
     # of the update.
@@ -228,19 +267,16 @@ def change_status_route():
             (ticket_id,),
         ).fetchone()
     if row is None:
-        message = f"Rejected: ticket {ticket_id} does not exist."
-        flash(message)
+        flash(f"Rejected: ticket {ticket_id} does not exist.")
         return redirect(url_for("technician_page", view=view))
     status, assigned_id, assigned_name = row
     if status == new_status:
-        message = f"Rejected: ticket {ticket_id} is already {new_status}. Nothing was changed."
-        flash(message)
-        return redirect(url_for("technician_page", view=view))
+        flash(f"Rejected: ticket {ticket_id} is already {new_status}. Nothing was changed.")
+        return go_back()
     if assigned_id is not None and assigned_id != technician_id:
-        message = (f"Rejected: ticket {ticket_id} is assigned to {assigned_name}. "
-                   "Only that technician can change it.")
-        flash(message)
-        return redirect(url_for("technician_page", view=view))
+        flash(f"Rejected: ticket {ticket_id} is assigned to {assigned_name}. "
+              "Only that technician can change it.")
+        return go_back()
     try:
         if change_status(ticket_id, new_status, technician_id):
             message = f"Ticket {ticket_id} is now {new_status}."
@@ -251,7 +287,7 @@ def change_status_route():
     except psycopg.Error as error:
         message = database_error_message(error)
     flash(message)
-    return redirect(url_for("technician_page", view=view))
+    return go_back()
 
 
 # Ticket details: description, location, computer, history and comments.
@@ -272,7 +308,8 @@ def ticket_detail(ticket_id):
                    COALESCE(co.computer_code, '-'),
                    to_char(t.created_at, 'YYYY-MM-DD HH24:MI'),
                    COALESCE(to_char(t.resolved_at, 'YYYY-MM-DD HH24:MI'), '-'),
-                   t.requester_id
+                   t.requester_id,
+                   t.assigned_technician_id
             FROM tickets AS t
             JOIN categories AS c ON c.category_id = t.category_id
             JOIN requesters AS r ON r.requester_id = t.requester_id
@@ -312,7 +349,14 @@ def ticket_detail(ticket_id):
             """,
             (ticket_id,),
         ).fetchall()
-    return render_template("ticket.html", t=ticket, history=history, comments=comments)
+    return render_template(
+        "ticket.html",
+        t=ticket,
+        history=history,
+        comments=comments,
+        last_view=session.get("last_view", "all"),
+        max_text=MAX_TEXT,
+    )
 
 
 # Any technician may comment on any ticket (business rule 17).
@@ -323,6 +367,9 @@ def add_comment(ticket_id):
         flash("Rejected: only technicians can add comments.")
         return redirect(url_for("home"))
     comment_text = request.form.get("comment_text", "")
+    if len(comment_text) > MAX_TEXT:
+        flash(f"Rejected: a comment can have at most {MAX_TEXT} characters.")
+        return redirect(url_for("ticket_detail", ticket_id=ticket_id))
     try:
         with get_connection() as conn:
             conn.execute(
@@ -336,35 +383,31 @@ def add_comment(ticket_id):
     return redirect(url_for("ticket_detail", ticket_id=ticket_id))
 
 
-# Technician page: create a ticket on behalf of a requester
-@app.route("/technician/new-ticket")
-def technician_new_ticket():
-    if current_user_id("technician") is None:
-        return redirect(url_for("home"))
+def render_new_ticket_page(form_data=None, status=200):
+    """Show the technician's new-ticket form. After an error, form_data refills it."""
     with get_connection() as conn:
         requesters = conn.execute(
             "SELECT requester_id, first_name || ' ' || last_name "
             "FROM requesters ORDER BY last_name, first_name"
         ).fetchall()
-        categories = conn.execute(
-            "SELECT category_id, category_name FROM categories ORDER BY category_name"
-        ).fetchall()
-        computers = conn.execute(
-            """
-            SELECT computer_id,
-                   computer_code || CASE WHEN retired_at IS NOT NULL
-                                         THEN ' (retired)' ELSE '' END
-            FROM computers
-            ORDER BY computer_code
-            """
-        ).fetchall()
-    return render_template(
+        categories, computers = load_form_choices(conn)
+    page = render_template(
         "new_ticket.html",
         requesters=requesters,
         categories=categories,
         computers=computers,
-        form_data=session.pop("form_data", None),
+        form_data=form_data,
+        max_text=MAX_TEXT,
     )
+    return page, status
+
+
+# Technician page: create a ticket on behalf of a requester
+@app.route("/technician/new-ticket")
+def technician_new_ticket():
+    if current_user_id("technician") is None:
+        return redirect(url_for("home"))
+    return render_new_ticket_page()
 
 
 # Requesters create tickets for themselves (id from the session).
@@ -389,29 +432,27 @@ def create_ticket_route():
     priority = request.form.get("priority", "")
     if requester_id is None or category_id is None:
         message = "Rejected: please choose a requester and a category."
-        failed = True
     elif not description.strip():
         # The database only checks that a description exists (NOT NULL),
         # not that it contains text, so the app checks for empty text.
         message = "Rejected: please describe the problem."
-        failed = True
+    elif len(description) > MAX_TEXT:
+        message = f"Rejected: the description can have at most {MAX_TEXT} characters."
     else:
         try:
             new_id = create_ticket(requester_id, category_id, computer_id,
                                    title, description, location_text, priority)
-            message = f"Ticket {new_id} was created with status Open."
-            failed = False
         except psycopg.Error as error:
             message = database_error_message(error)
-            failed = True
-    if failed:
-        # Keep what the user typed, so the form can be filled in again.
-        session["form_data"] = request.form.to_dict()
+        else:
+            flash(f"Ticket {new_id} was created with status Open.")
+            if role == "technician":
+                # Show the new ticket in the Unassigned list.
+                return redirect(url_for("technician_page", view="unassigned"))
+            return redirect(url_for("requester_page"))
+    # Error: show the same form again with everything the user typed.
+    # Nothing is stored in the session cookie, so long texts are not lost.
     flash(message)
     if role == "technician":
-        # Success: show the new ticket in the Unassigned list.
-        # Failure: stay on the form so the technician can fix it.
-        if failed:
-            return redirect(url_for("technician_new_ticket"))
-        return redirect(url_for("technician_page", view="unassigned"))
-    return redirect(url_for("requester_page"))
+        return render_new_ticket_page(request.form, 400)
+    return render_requester_page(requester_id, request.form, 400)

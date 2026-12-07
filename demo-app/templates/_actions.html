@@ -1,0 +1,41 @@
+{# Status actions for one ticket, used by the ticket list and the details page.
+   Import with: {% from "_actions.html" import status_action with context %}
+   "with context" lets these macros read the session (who is logged in). #}
+
+{# A small form with one button that sends a fixed new status. #}
+{% macro status_button(ticket_id, new_status, label, view, return_to) %}
+<form method="post" action="/change-status" class="row-form">
+  <input type="hidden" name="ticket_id" value="{{ ticket_id }}">
+  <input type="hidden" name="new_status" value="{{ new_status }}">
+  <input type="hidden" name="view" value="{{ view }}">
+  <input type="hidden" name="return_to" value="{{ return_to }}">
+  <button type="submit">{{ label }}</button>
+</form>
+{% endmacro %}
+
+{% macro status_action(ticket_id, status, assigned_id, assigned_name, view, return_to='') %}
+  {% if status == 'Resolved' %}
+    <span class="muted">Closed</span>
+  {% elif assigned_id is none %}
+    {{ status_button(ticket_id, 'In Progress', 'Take ticket', view, return_to) }}
+  {% elif assigned_id != session['user_id'] %}
+    <span class="muted">Assigned to {{ assigned_name }}</span>
+  {% elif status == 'Open' %}
+    {{ status_button(ticket_id, 'In Progress', 'Start work', view, return_to) }}
+  {% else %}
+    {# In Progress and mine. "Open" is offered on purpose, so the
+       database trigger can be shown rejecting a backwards change. #}
+    <form method="post" action="/change-status" class="row-form">
+      <input type="hidden" name="ticket_id" value="{{ ticket_id }}">
+      <input type="hidden" name="view" value="{{ view }}">
+      <input type="hidden" name="return_to" value="{{ return_to }}">
+      <label>Change to
+        <select name="new_status">
+          <option selected>Resolved</option>
+          <option>Open</option>
+        </select>
+      </label>
+      <button type="submit">Save</button>
+    </form>
+  {% endif %}
+{% endmacro %}
