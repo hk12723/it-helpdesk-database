@@ -229,7 +229,12 @@ tr:hover td { background: #fafbff; }
 /* ---------- Small screens: sidebar on top ---------- */
 @media (max-width: 800px) {
   .layout { grid-template-columns: 1fr; }
-  .sidebar { border-right: none; border-bottom: 1px solid var(--border); }
+  .sidebar {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    position: static;
+    height: auto;
+  }
   .sidebar .switch { margin-top: 0; }
 }
 /* Status labels */
