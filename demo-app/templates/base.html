@@ -60,9 +60,10 @@
     </header>
 
     <main>
-      {% if message %}
+      {# Messages are stored in the session by flash() and shown once. #}
+      {% for message in get_flashed_messages() %}
       <p class="message {{ 'error' if message.startswith('Rejected') }}">{{ message }}</p>
-      {% endif %}
+      {% endfor %}
 
       {% block content %}{% endblock %}
     </main>

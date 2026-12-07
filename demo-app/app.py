@@ -1,7 +1,7 @@
 import os
 
 import psycopg
-from flask import Flask, redirect, render_template, request, session, url_for
+from flask import Flask, flash, redirect, render_template, request, session, url_for
 
 from db import change_status, create_ticket, get_connection
 
@@ -56,12 +56,11 @@ def current_user_id(role):
 @app.route("/")
 def home():
     """Send each user to their own page."""
-    message = request.args.get("message")
     role = session.get("role")
     if role == "requester":
-        return redirect(url_for("requester_page", message=message))
+        return redirect(url_for("requester_page"))
     if role == "technician":
-        return redirect(url_for("technician_page", message=message))
+        return redirect(url_for("technician_page"))
     return redirect(url_for("choose_user"))
 
 
@@ -86,7 +85,8 @@ def choose_user():
                     (user_id,),
                 ).fetchone()
         if row is None:
-            return redirect(url_for("choose_user", message="Rejected: unknown user."))
+            flash("Rejected: unknown user.")
+            return redirect(url_for("choose_user"))
         session.clear()
         session["role"] = role
         session["user_id"] = user_id
@@ -106,7 +106,6 @@ def choose_user():
         "choose.html",
         requesters=requesters,
         technicians=technicians,
-        message=request.args.get("message"),
     )
 
 
@@ -153,7 +152,6 @@ def requester_page():
         my_tickets=my_tickets,
         categories=categories,
         computers=computers,
-        message=request.args.get("message"),
     )
 
 
@@ -193,7 +191,6 @@ def technician_page():
         tickets=tickets,
         views=TECHNICIAN_VIEWS,
         view=view,
-        message=request.args.get("message"),
     )
 
 
@@ -202,8 +199,8 @@ def technician_page():
 def change_status_route():
     technician_id = current_user_id("technician")
     if technician_id is None:
-        return redirect(url_for("home",
-                                message="Rejected: only technicians can change a status."))
+        flash("Rejected: only technicians can change a status.")
+        return redirect(url_for("home"))
     view = request.form.get("view", "all")
     if view not in TECHNICIAN_VIEWS:
         view = "all"
@@ -225,15 +222,18 @@ def change_status_route():
         ).fetchone()
     if row is None:
         message = f"Rejected: ticket {ticket_id} does not exist."
-        return redirect(url_for("technician_page", view=view, message=message))
+        flash(message)
+        return redirect(url_for("technician_page", view=view))
     status, assigned_id, assigned_name = row
     if status == new_status:
         message = f"Rejected: ticket {ticket_id} is already {new_status}. Nothing was changed."
-        return redirect(url_for("technician_page", view=view, message=message))
+        flash(message)
+        return redirect(url_for("technician_page", view=view))
     if assigned_id is not None and assigned_id != technician_id:
         message = (f"Rejected: ticket {ticket_id} is assigned to {assigned_name}. "
                    "Only that technician can change it.")
-        return redirect(url_for("technician_page", view=view, message=message))
+        flash(message)
+        return redirect(url_for("technician_page", view=view))
     try:
         if change_status(ticket_id, new_status, technician_id):
             message = f"Ticket {ticket_id} is now {new_status}."
@@ -243,7 +243,10 @@ def change_status_route():
                        "a moment ago. Nothing was changed. Please check the list again.")
     except psycopg.Error as error:
         message = database_error_message(error)
-    return redirect(url_for("technician_page", view=view, message=message))
+    flash(message)
+    return redirect(url_for("technician_page", view=view))
+
+
 # Technician page: create a ticket on behalf of a requester
 @app.route("/technician/new-ticket")
 def technician_new_ticket():
@@ -271,7 +274,6 @@ def technician_new_ticket():
         requesters=requesters,
         categories=categories,
         computers=computers,
-        message=request.args.get("message"),
     )
 
 
@@ -286,7 +288,8 @@ def create_ticket_route():
     elif role == "technician":
         requester_id = int(request.form["requester_id"])
     else:
-        return redirect(url_for("home", message="Rejected: choose a user first."))
+        flash("Rejected: choose a user first.")
+        return redirect(url_for("home"))
     category_id = int(request.form["category_id"])
     computer_id = int(request.form["computer_id"]) if request.form["computer_id"] else None
     title = request.form["title"]
@@ -301,10 +304,11 @@ def create_ticket_route():
     except psycopg.Error as error:
         message = database_error_message(error)
         failed = True
+    flash(message)
     if role == "technician":
         # Success: show the new ticket in the Unassigned list.
         # Failure: stay on the form so the technician can fix it.
         if failed:
-            return redirect(url_for("technician_new_ticket", message=message))
-        return redirect(url_for("technician_page", view="unassigned", message=message))
-    return redirect(url_for("requester_page", message=message))
+            return redirect(url_for("technician_new_ticket"))
+        return redirect(url_for("technician_page", view="unassigned"))
+    return redirect(url_for("requester_page"))
