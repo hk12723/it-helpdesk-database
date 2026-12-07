@@ -7,29 +7,70 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-  <header class="site-header">
-    <div class="container">
-      <span class="brand">IT Help Desk</span>
+{# Simple line icons drawn with SVG (our own shapes, no icon library). #}
+{% macro icon(name) -%}
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+  {%- if name == 'list' %}<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
+  {%- elif name == 'user' %}<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>
+  {%- elif name == 'inbox' %}<path d="M3 13h5l2 3h4l2-3h5"/><path d="M5 5h14l2 8v6H3v-6z"/>
+  {%- elif name == 'plus' %}<path d="M12 5v14M5 12h14"/>
+  {%- elif name == 'switch' %}<path d="M7 7h13l-3-3M17 17H4l3 3"/>
+  {%- elif name == 'help' %}<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>
+  {%- endif %}
+</svg>
+{%- endmacro %}
+
+{% set nav_role = session.get('role') %}
+{% set nav_view = request.args.get('view', 'all') %}
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">{{ icon('help') }} IT Help Desk</div>
+    <nav>
+      {% if nav_role == 'requester' %}
+      <a href="/requester" class="{{ 'active' if request.path == '/requester' }}">{{ icon('list') }} My tickets</a>
+      {% elif nav_role == 'technician' %}
+      <a href="/technician?view=all"
+         class="{{ 'active' if request.path == '/technician' and nav_view == 'all' }}">{{ icon('list') }} All tickets</a>
+      <a href="/technician?view=mine"
+         class="{{ 'active' if request.path == '/technician' and nav_view == 'mine' }}">{{ icon('user') }} Assigned to me</a>
+      <a href="/technician?view=unassigned"
+         class="{{ 'active' if request.path == '/technician' and nav_view == 'unassigned' }}">{{ icon('inbox') }} Unassigned</a>
+      <a href="/technician/new-ticket"
+         class="{{ 'active' if request.path == '/technician/new-ticket' }}">{{ icon('plus') }} New ticket</a>
+      {% endif %}
+    </nav>
+    {% if nav_role %}
+    <a class="switch" href="/switch-user">{{ icon('switch') }} Switch user</a>
+    {% endif %}
+  </aside>
+
+  <div class="page">
+    <header class="topbar">
       <span class="tag">Student demo project</span>
       {% if session.get('name') %}
-      <span class="who">
-        {{ session['name'] }} ({{ session['role'] | capitalize }})
-        <a href="/switch-user">Switch user</a>
-      </span>
+      <div class="who">
+        <div class="who-text">
+          <strong>{{ session['name'] }}</strong>
+          <span>{{ session['role'] | capitalize }}</span>
+        </div>
+        <div class="avatar">{{ session['name'].split() | map('first') | join }}</div>
+      </div>
       {% endif %}
-    </div>
-  </header>
+    </header>
 
-  <main class="container">
-    {% if message %}
-    <p class="message {{ 'error' if message.startswith('Rejected') }}">{{ message }}</p>
-    {% endif %}
+    <main>
+      {% if message %}
+      <p class="message {{ 'error' if message.startswith('Rejected') }}">{{ message }}</p>
+      {% endif %}
 
-    {% block content %}{% endblock %}
-  </main>
+      {% block content %}{% endblock %}
+    </main>
 
-  <footer class="container footer">
-    Local demo for a database course project. Not an official AUCA system.
-  </footer>
+    <footer class="footer">
+      Local demo for a database course project. Not an official AUCA system.
+    </footer>
+  </div>
+</div>
 </body>
 </html>
