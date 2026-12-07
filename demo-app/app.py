@@ -209,8 +209,9 @@ def change_status_route():
         view = "all"
     ticket_id = int(request.form["ticket_id"])
     new_status = request.form["new_status"]
-    # A "change" to the same status would only reassign the ticket
-    # without a history row, so refuse it.
+    # This first look is only to give a clear message. The real protection
+    # is the WHERE clause inside change_status(), which runs at the moment
+    # of the update.
     with get_connection() as conn:
         row = conn.execute(
             """
@@ -222,27 +223,27 @@ def change_status_route():
             """,
             (ticket_id,),
         ).fetchone()
-    if row is not None:
-        status, assigned_id, assigned_name = row
-        # A "change" to the same status would only reassign the ticket
-        # without a history row, so refuse it.
-        if status == new_status:
-            message = f"Rejected: ticket {ticket_id} is already {new_status}. Nothing was changed."
-            return redirect(url_for("technician_page", view=view, message=message))
-        # Only the assigned technician may change a ticket; otherwise the
-        # update would silently take it away from them.
-        if assigned_id is not None and assigned_id != technician_id:
-            message = (f"Rejected: ticket {ticket_id} is assigned to {assigned_name}. "
-                       "Only that technician can change it.")
-            return redirect(url_for("technician_page", view=view, message=message))
+    if row is None:
+        message = f"Rejected: ticket {ticket_id} does not exist."
+        return redirect(url_for("technician_page", view=view, message=message))
+    status, assigned_id, assigned_name = row
+    if status == new_status:
+        message = f"Rejected: ticket {ticket_id} is already {new_status}. Nothing was changed."
+        return redirect(url_for("technician_page", view=view, message=message))
+    if assigned_id is not None and assigned_id != technician_id:
+        message = (f"Rejected: ticket {ticket_id} is assigned to {assigned_name}. "
+                   "Only that technician can change it.")
+        return redirect(url_for("technician_page", view=view, message=message))
     try:
-        change_status(ticket_id, new_status, technician_id)
-        message = f"Ticket {ticket_id} is now {new_status}."
+        if change_status(ticket_id, new_status, technician_id):
+            message = f"Ticket {ticket_id} is now {new_status}."
+        else:
+            # Someone else changed the ticket between our first look and the update.
+            message = (f"Rejected: ticket {ticket_id} was changed by another technician "
+                       "a moment ago. Nothing was changed. Please check the list again.")
     except psycopg.Error as error:
         message = database_error_message(error)
     return redirect(url_for("technician_page", view=view, message=message))
-
-
 # Technician page: create a ticket on behalf of a requester
 @app.route("/technician/new-ticket")
 def technician_new_ticket():
