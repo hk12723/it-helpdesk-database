@@ -188,8 +188,9 @@ button:hover { background: var(--primary-dark); }
 .form-grid .wide { grid-column: 1 / -1; }
 
 /* Login page: one narrow card */
-.login-box { max-width: 420px; }
+.login-box { max-width: 420px; margin: 3rem auto 0; }
 .login-box input { width: 100%; }
+
 
 /* ---------- Tables ---------- */
 table {
