@@ -79,16 +79,18 @@ def load_form_choices(conn):
     categories = conn.execute(
         "SELECT category_id, category_name FROM categories ORDER BY category_name"
     ).fetchall()
+    # room_code is the third value, so the form can group computers by room.
     computers = conn.execute(
         """
         SELECT computer_id,
                computer_code || CASE WHEN retired_at IS NOT NULL
-                                     THEN ' (retired)' ELSE '' END
+                                     THEN ' (retired)' ELSE '' END,
+               room_code
         FROM computers
-        ORDER BY computer_code
+        ORDER BY room_code, computer_code
         """
     ).fetchall()
-    return categories, computers
+    return categories, computers    
 
 
 @app.route("/")

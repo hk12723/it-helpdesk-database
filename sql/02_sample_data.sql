@@ -53,7 +53,7 @@ VALUES
 ('Printing', 'Printers and printing services');
 
 -- ========================================
--- 4. COMPUTERS (10)
+-- 4. COMPUTERS (11)
 -- ========================================
 
 INSERT INTO computers
@@ -64,6 +64,7 @@ VALUES
 ('423-03', '423', 'Computer Laboratory'),
 ('423-04', '423', 'Computer Laboratory'),
 ('423-05', '423', 'Computer Laboratory'),
+('432-12', '432', 'Computer Laboratory'),
 ('301-01', '301', 'Faculty Office'),
 ('301-02', '301', 'Faculty Office'),
 ('215-01', '215', 'Classroom'),
