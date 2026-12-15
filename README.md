@@ -148,7 +148,8 @@ it-helpdesk-database/
 │   └── validation.sql           16 integrity tests and 2 consistency checks
 ├── evidence/                    Screenshots and outputs for each stage
 ├── exports/                     CSV files produced by 11_import_export.sql
-└── demo-app/                    Local Flask demo (not a production system)
+├── demo-app/                    Local Flask demo (not a production system)
+└── oracle-certification/        Oracle certificate, learning history, training hours
 ```
 
 Scripts 07 and 08 upgrade an older database. Their definitions are already
