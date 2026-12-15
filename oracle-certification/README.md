@@ -4,7 +4,7 @@
 **Course:** COM-213 Databases, American University of Central Asia
 **Last updated:** 15 December 2026
 
-This repository records the Oracle certification and Oracle University courses I completed as the self-learning requirement for the Databases course (at least 19 hours).
+This folder records the Oracle certification and Oracle University courses I completed as the self-learning requirement for the Databases course (at least 19 hours).
 
 ## Certification
 
