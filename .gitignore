@@ -3,6 +3,7 @@
 *.dump
 *.pgdump
 *.sql.bak
+*.sql.gz
 
 # Secrets and local credentials
 .env
@@ -20,3 +21,4 @@ exports/
 __pycache__/
 launch.json
 .vscode/
+
