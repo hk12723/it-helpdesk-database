@@ -161,6 +161,16 @@ The database contains seven interconnected tables.
 
 The ER diagram at the top of this page shows all eight relationships in crow's-foot notation. The editable source is [docs/er-diagram.drawio](docs/er-diagram.drawio).
 
+### Key design decisions
+
+- **A computer's identity never changes.** `computer_id` is permanent; `computer_code` (such as `423-14`) is only the current room label and changes when the computer moves. Tickets reference `computer_id`, so a computer keeps its full ticket history after a move.
+- **Two different locations.** `tickets.location_text` is where the problem was reported; `computers.location_text` is where the computer is now. Moving a computer does not rewrite old tickets.
+- **Retire, do not delete.** A retired computer gets a `retired_at` time instead of being deleted. The unique index on `computer_code` covers only active computers, so a room code can be reused by a replacement computer, which gets a new `computer_id`.
+- **One deliberate redundancy.** `room_code` repeats the room part of `computer_code` to make room queries simple; `chk_computer_code_room` stops the two values from disagreeing.
+- **Current status and history are separate.** `tickets.status` holds the current status; `ticket_status_history` keeps every change. Triggers write the history in the same transaction as the status change, so they cannot disagree.
+- **Nothing important is deleted.** All 8 foreign keys use `ON DELETE RESTRICT`, so a requester, technician, category or computer that still has tickets cannot be removed.
+- **Requesters and technicians are separate tables.** This keeps the design simple for the course. A technician who reports a problem can also be stored as a requester.
+
 ## 4. Business Rules
 
 ### Ticket Management
@@ -216,7 +226,7 @@ The database supports:
 |---|---|
 | Relational model and design | 7 tables, ER diagram, [requirements](docs/requirements.md), [data dictionary](docs/data-dictionary.md) |
 | Normalization | 3NF explanation in [docs/normalization.md](docs/normalization.md) |
-| Data types and constraints | `VARCHAR`, `TEXT`, `TIMESTAMPTZ`, `BOOLEAN`; `NOT NULL`, `UNIQUE`, `CHECK`, `DEFAULT` in `01_schema.sql` |
+| Data types and constraints | `INTEGER`, `VARCHAR`, `TEXT`, `TIMESTAMPTZ`; `NOT NULL`, `UNIQUE`, `CHECK`, `DEFAULT` in `01_schema.sql` |
 | Primary keys | `GENERATED ALWAYS AS IDENTITY` in every table |
 | Foreign keys | 8 relationships with `ON DELETE RESTRICT` (`10_data_operations.sql`) |
 | Insert, update, delete | `02_sample_data.sql`, `05_transactions.sql`, `10_data_operations.sql` |
@@ -318,9 +328,7 @@ SELECT * FROM tickets WHERE assigned_technician_id = 2;
 | Buffers (8 kB pages) | 1,641 | 503 |
 | Execution time | 12.47 ms | 1.65 ms |
 
-| Before | After |
-|---|---|
-| ![Before the index](evidence/06-indexing/before.png) | ![After the index](evidence/06-indexing/after.png) |
+Screenshots of both query plans: [before](evidence/06-indexing/before.png) · [after](evidence/06-indexing/after.png).
 
 In the 30-ticket `it_helpdesk` database the index gives no measurable benefit: all 30 rows fit on one table page, so PostgreSQL usually chooses a Seq Scan, because reading that one page is cheaper than reading the index first and then the table. The index is there for when the table grows.
 
@@ -390,13 +398,21 @@ The `demo-app/` folder contains a small Flask application that presents the data
 
 It is a local demonstration only. Setup, demo accounts and limitations: [demo-app/README.md](demo-app/README.md).
 
-| Technician: all tickets | Requester: report a problem, follow own tickets |
-|---|---|
-| ![Technician page](evidence/08-demo-app/technician.png) | ![Requester page](evidence/08-demo-app/requester.png) |
+**The database rejects a backwards status change.** The app tries to move ticket 16 from In Progress back to Open; the trigger refuses, and the app only shows the database's message.
 
-| Ticket details with status history and comments | The database rejects a backwards status change |
-|---|---|
-| ![Ticket details](evidence/08-demo-app/ticket-details.png) | ![Trigger rejects In Progress to Open](evidence/08-demo-app/trigger-rejects.png) |
+![Trigger rejects In Progress to Open](evidence/08-demo-app/trigger-rejects.png)
+
+**Ticket details with the status history written by the triggers.**
+
+![Ticket details](evidence/08-demo-app/ticket-details.png)
+
+**Technician view: all tickets, with actions.**
+
+![Technician page](evidence/08-demo-app/technician.png)
+
+**Requester view: report a problem and follow your own tickets.**
+
+![Requester page](evidence/08-demo-app/requester.png)
 
 ## 14. Current Limitations
 
