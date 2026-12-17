@@ -34,7 +34,7 @@ The main objectives are to:
 - Analyze query execution plans and indexing.
 - Implement and test backup and recovery.
 - Demonstrate an SQL injection attack and two defenses.
-- - Protect referenced data from deletion with `ON DELETE RESTRICT`.
+- Protect referenced data from deletion with `ON DELETE RESTRICT`.
 - Export and import data using CSV files.
 - Apply least privilege with a limited database role.
 - Present the database through a small local demo application.
